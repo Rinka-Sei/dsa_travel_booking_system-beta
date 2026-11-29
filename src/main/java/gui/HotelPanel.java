@@ -191,8 +191,14 @@ public class HotelPanel extends JPanel implements ActionListener {
                     parentFrame.refreshPackagePanel();
                 }
                 JOptionPane.showMessageDialog(this, "Hotel added successfully!");
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Rating and price per night must be valid decimal numbers.",
+                        "Invalid Input",
+                        JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Error adding hotel: " + ex.getMessage(),
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnUpdate) {
             int selectedRow = tblHotels.getSelectedRow();
@@ -215,8 +221,14 @@ public class HotelPanel extends JPanel implements ActionListener {
                     parentFrame.refreshPackagePanel();
                 }
                 JOptionPane.showMessageDialog(this, "Hotel updated successfully!");
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Rating and price per night must be valid decimal numbers.",
+                        "Invalid Input",
+                        JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error updating hotel: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Error updating hotel: " + ex.getMessage(),
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnDelete) {
             int selectedRow = tblHotels.getSelectedRow();
