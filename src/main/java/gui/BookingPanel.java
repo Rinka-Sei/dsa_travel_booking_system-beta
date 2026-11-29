@@ -296,8 +296,15 @@ public class BookingPanel extends JPanel implements ActionListener {
             bookingService.updateBooking(bookingId, flightId, hotelId);
             loadBookings();
             JOptionPane.showMessageDialog(this, "Booking updated successfully.");
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Invalid booking ID format.",
+                    "Invalid Selection", JOptionPane.WARNING_MESSAGE);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Booking Validation Warning", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error updating booking: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Error updating booking: " + ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -318,9 +325,8 @@ public class BookingPanel extends JPanel implements ActionListener {
             return;
         }
 
-        int bookingId = Integer.parseInt(bookingModel.getValueAt(selectedRow, 0).toString());
-
         try {
+            int bookingId = Integer.parseInt(bookingModel.getValueAt(selectedRow, 0).toString());
             String itineraryContent = bookingService.generateItineraryText(bookingId);
 
             // Build custom dialog so we can add inline .md/.csv export buttons
@@ -382,8 +388,12 @@ public class BookingPanel extends JPanel implements ActionListener {
 
             dialog.setVisible(true);
 
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Invalid booking ID format.",
+                    "Invalid Selection", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error building itinerary: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Error building itinerary: " + ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 

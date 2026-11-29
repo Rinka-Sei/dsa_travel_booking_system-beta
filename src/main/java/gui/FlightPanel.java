@@ -224,8 +224,14 @@ public class FlightPanel extends JPanel implements ActionListener {
                     parentFrame.refreshPackagePanel();
                 }
                 JOptionPane.showMessageDialog(this, "Flight added successfully!");
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Price must be a valid decimal number.",
+                        "Invalid Input",
+                        JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Error adding flight: " + ex.getMessage(),
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnUpdate) {
             int selectedRow = tblFlights.getSelectedRow();
@@ -261,8 +267,14 @@ public class FlightPanel extends JPanel implements ActionListener {
                     parentFrame.refreshPackagePanel();
                 }
                 JOptionPane.showMessageDialog(this, "Flight updated successfully!");
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Price must be a valid decimal number.",
+                        "Invalid Input",
+                        JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error updating flight: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Error updating flight: " + ex.getMessage(),
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnDelete) {
             int selectedRow = tblFlights.getSelectedRow();

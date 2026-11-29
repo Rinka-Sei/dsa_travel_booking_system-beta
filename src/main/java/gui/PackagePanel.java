@@ -144,17 +144,20 @@ public class PackagePanel extends JPanel implements ActionListener {
             return;
         }
 
-        String fId = tblPackages.getValueAt(selectedRow, 0).toString();
-        String hId = tblPackages.getValueAt(selectedRow, 2).toString();
-        double totalPrice = Double.parseDouble(tblPackages.getValueAt(selectedRow, 5).toString());
-
         try {
+            String fId = tblPackages.getValueAt(selectedRow, 0).toString();
+            String hId = tblPackages.getValueAt(selectedRow, 2).toString();
+            double totalPrice = Double.parseDouble(tblPackages.getValueAt(selectedRow, 5).toString());
             bookingService.createBooking(parentFrame.getCurrentUser(), fId, hId, totalPrice);
 
             JOptionPane.showMessageDialog(this, "Package Booked Successfully!");
             parentFrame.refreshBookingPanel();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Invalid package price format.",
+                    "Invalid Selection", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Booking Failed: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Booking Failed: " + ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
