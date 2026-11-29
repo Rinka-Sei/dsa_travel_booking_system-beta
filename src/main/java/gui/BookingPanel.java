@@ -1,7 +1,6 @@
 package gui;
 
-import database.DBConnection;
-import model.PackageDeal;
+import model.Booking;
 import service.BookingManagementService;
 
 import javax.swing.*;
@@ -11,7 +10,7 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.io.File;
-import java.sql.*;
+import java.util.List;
 
 /**
  * Panel view for managing customer bookings, itineraries, and printable invoices.
@@ -200,64 +199,17 @@ public class BookingPanel extends JPanel implements ActionListener {
             return;
         }
 
-        double flightPrice = 0;
-        double hotelPrice = 0;
-        String flightArrival = null;
-        String hotelLocation = null;
-
-        try (Connection conn = DBConnection.getConnection()) {
-            if (!fId.isEmpty()) {
-                PreparedStatement ps = conn.prepareStatement("SELECT arrival, price FROM flights WHERE flight_id = ?");
-                ps.setString(1, fId);
-                ResultSet rs = ps.executeQuery();
-                if (rs.next()) {
-                    flightArrival = rs.getString("arrival");
-                    flightPrice = rs.getDouble("price");
-                } else {
-                    JOptionPane.showMessageDialog(this, "Flight ID '" + fId + "' not found.", "Invalid Flight ID", JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-            }
-
-            if (!hId.isEmpty()) {
-                PreparedStatement ps = conn.prepareStatement("SELECT location, price_per_night FROM hotels WHERE hotel_id = ?");
-                ps.setString(1, hId);
-                ResultSet rs = ps.executeQuery();
-                if (rs.next()) {
-                    hotelLocation = rs.getString("location");
-                    hotelPrice = rs.getDouble("price_per_night");
-                } else {
-                    JOptionPane.showMessageDialog(this, "Hotel ID '" + hId + "' not found.", "Invalid Hotel ID", JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-            }
-
-            if (!fId.isEmpty() && !hId.isEmpty() && flightArrival != null && hotelLocation != null) {
-                if (!PackageDeal.isDestinationMatch(flightArrival, hotelLocation)) {
-                    JOptionPane.showMessageDialog(this,
-                            "Destination mismatch! Flight arrival ('" + flightArrival + "') does not match hotel location ('" + hotelLocation + "').",
-                            "Location Mismatch Warning",
-                            JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-            }
-
-            double total = flightPrice + hotelPrice;
-
-            PreparedStatement psInsert = conn.prepareStatement("INSERT INTO bookings(username, flight_id, hotel_id, total_price) VALUES(?, ?, ?, ?)");
-            psInsert.setString(1, parent.getCurrentUser());
-            psInsert.setString(2, fId.isEmpty() ? null : fId);
-            psInsert.setString(3, hId.isEmpty() ? null : hId);
-            psInsert.setDouble(4, total);
-            psInsert.executeUpdate();
+        try {
+            bookingService.createBookingWithValidation(parent.getCurrentUser(), fId, hId);
 
             txtBookFlightId.setText("");
             txtBookHotelId.setText("");
 
             JOptionPane.showMessageDialog(this, "Booking Successful!");
             loadBookings();
-
-        } catch (SQLException ex) {
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Booking Validation Warning", JOptionPane.WARNING_MESSAGE);
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Booking Failed: " + ex.getMessage());
         }
     }
@@ -268,25 +220,19 @@ public class BookingPanel extends JPanel implements ActionListener {
      */
     public void loadBookings() {
         bookingModel.setRowCount(0);
-        try (Connection conn = DBConnection.getConnection()) {
-            String role = parent.getCurrentRole();
-            String user = parent.getCurrentUser();
-            String query = "ADMIN".equals(role) ? "SELECT * FROM bookings" : "SELECT * FROM bookings WHERE username = ?";
-            PreparedStatement ps = conn.prepareStatement(query);
-            if (!"ADMIN".equals(role)) {
-                ps.setString(1, user);
-            }
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
+        try {
+            boolean isAdmin = "ADMIN".equals(parent.getCurrentRole());
+            List<Booking> bookings = bookingService.getBookings(parent.getCurrentUser(), isAdmin);
+            for (Booking b : bookings) {
                 bookingModel.addRow(new Object[]{
-                        rs.getInt("booking_id"),
-                        rs.getString("username"),
-                        rs.getString("flight_id"),
-                        rs.getString("hotel_id"),
-                        rs.getDouble("total_price")
+                        b.getBookingId(),
+                        b.getUsername(),
+                        b.getFlightId(),
+                        b.getHotelId(),
+                        b.getTotalPrice()
                 });
             }
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error loading bookings: " + ex.getMessage());
         }
 
@@ -306,39 +252,19 @@ public class BookingPanel extends JPanel implements ActionListener {
             return;
         }
         bookingModel.setRowCount(0);
-        try (Connection conn = DBConnection.getConnection()) {
-            String role = parent.getCurrentRole();
-            String user = parent.getCurrentUser();
-            String pattern = "%" + query.trim().toLowerCase() + "%";
-
-            String sql;
-            if ("ADMIN".equals(role)) {
-                sql = "SELECT * FROM bookings WHERE LOWER(username) LIKE ? OR LOWER(IFNULL(flight_id, '')) LIKE ?";
-            } else {
-                sql = "SELECT * FROM bookings WHERE username = ? AND LOWER(IFNULL(flight_id, '')) LIKE ?";
+        try {
+            boolean isAdmin = "ADMIN".equals(parent.getCurrentRole());
+            List<Booking> bookings = bookingService.searchBookings(query, parent.getCurrentUser(), isAdmin);
+            for (Booking b : bookings) {
+                bookingModel.addRow(new Object[]{
+                        b.getBookingId(),
+                        b.getUsername(),
+                        b.getFlightId(),
+                        b.getHotelId(),
+                        b.getTotalPrice()
+                });
             }
-
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                if ("ADMIN".equals(role)) {
-                    ps.setString(1, pattern);
-                    ps.setString(2, pattern);
-                } else {
-                    ps.setString(1, user);
-                    ps.setString(2, pattern);
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        bookingModel.addRow(new Object[]{
-                                rs.getInt("booking_id"),
-                                rs.getString("username"),
-                                rs.getString("flight_id"),
-                                rs.getString("hotel_id"),
-                                rs.getDouble("total_price")
-                        });
-                    }
-                }
-            }
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Search error: " + ex.getMessage());
         }
 
@@ -365,58 +291,14 @@ public class BookingPanel extends JPanel implements ActionListener {
             return;
         }
 
-        try (Connection conn = DBConnection.getConnection()) {
+        try {
             int bookingId = Integer.parseInt(bookingModel.getValueAt(selectedRow, 0).toString());
-            double total = calculateBookingTotal(conn, flightId, hotelId);
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE bookings SET flight_id = ?, hotel_id = ?, total_price = ? WHERE booking_id = ?")) {
-                ps.setString(1, flightId.isEmpty() ? null : flightId);
-                ps.setString(2, hotelId.isEmpty() ? null : hotelId);
-                ps.setDouble(3, total);
-                ps.setInt(4, bookingId);
-                ps.executeUpdate();
-            }
+            bookingService.updateBooking(bookingId, flightId, hotelId);
             loadBookings();
             JOptionPane.showMessageDialog(this, "Booking updated successfully.");
-        } catch (SQLException | NumberFormatException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error updating booking: " + ex.getMessage());
         }
-    }
-
-    private double calculateBookingTotal(Connection conn, String flightId, String hotelId) throws SQLException {
-        double total = 0;
-        String arrival = null;
-        String location = null;
-        if (!flightId.isEmpty()) {
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT arrival, price FROM flights WHERE flight_id = ?")) {
-                ps.setString(1, flightId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        throw new SQLException("Flight ID '" + flightId + "' was not found.");
-                    }
-                    arrival = rs.getString("arrival");
-                    total += rs.getDouble("price");
-                }
-            }
-        }
-        if (!hotelId.isEmpty()) {
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT location, price_per_night FROM hotels WHERE hotel_id = ?")) {
-                ps.setString(1, hotelId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        throw new SQLException("Hotel ID '" + hotelId + "' was not found.");
-                    }
-                    location = rs.getString("location");
-                    total += rs.getDouble("price_per_night");
-                }
-            }
-        }
-        if (arrival != null && location != null && !PackageDeal.isDestinationMatch(arrival, location)) {
-            throw new SQLException("Flight arrival and hotel location do not match.");
-        }
-        return total;
     }
 
     private void setFieldValue(JTextField field, Object value) {
@@ -437,51 +319,9 @@ public class BookingPanel extends JPanel implements ActionListener {
         }
 
         int bookingId = Integer.parseInt(bookingModel.getValueAt(selectedRow, 0).toString());
-        Object bId = bookingModel.getValueAt(selectedRow, 0);
-        Object user = bookingModel.getValueAt(selectedRow, 1);
-        Object fId = bookingModel.getValueAt(selectedRow, 2);
-        Object hId = bookingModel.getValueAt(selectedRow, 3);
-        Object total = bookingModel.getValueAt(selectedRow, 4);
 
-        StringBuilder content = new StringBuilder();
-        content.append("=== TRAVEL ITINERARY & INVOICE ===\n");
-        content.append("Booking ID: ").append(bId).append("\n");
-        content.append("Customer: ").append(user).append("\n\n");
-
-        try (Connection conn = DBConnection.getConnection()) {
-            if (fId != null) {
-                PreparedStatement psF = conn.prepareStatement("SELECT * FROM flights WHERE flight_id = ?");
-                psF.setString(1, fId.toString());
-                ResultSet rsF = psF.executeQuery();
-                if (rsF.next()) {
-                    content.append("[FLIGHT DETAILS]\n")
-                            .append("Flight ID: ").append(rsF.getString("flight_id")).append("\n")
-                            .append("From: ").append(rsF.getString("departure")).append(" (").append(rsF.getString("departure_time")).append(" HRS)\n")
-                            .append("To: ").append(rsF.getString("arrival")).append(" (").append(rsF.getString("arrival_time")).append(" HRS)\n")
-                            .append("Price: $").append(String.format("%.2f", rsF.getDouble("price"))).append("\n\n");
-                }
-            } else {
-                content.append("[FLIGHT DETAILS]: No flight booked.\n\n");
-            }
-
-            if (hId != null) {
-                PreparedStatement psH = conn.prepareStatement("SELECT * FROM hotels WHERE hotel_id = ?");
-                psH.setString(1, hId.toString());
-                ResultSet rsH = psH.executeQuery();
-                if (rsH.next()) {
-                    content.append("[HOTEL DETAILS]\n")
-                            .append("Hotel: ").append(rsH.getString("name")).append("\n")
-                            .append("Location: ").append(rsH.getString("location")).append("\n")
-                            .append("Rating: ").append(rsH.getDouble("rating")).append(" Stars\n")
-                            .append("Price/Night: $").append(String.format("%.2f", rsH.getDouble("price_per_night"))).append("\n\n");
-                }
-            } else {
-                content.append("[HOTEL DETAILS]: No hotel booked.\n\n");
-            }
-
-            content.append("------------------------------------\n");
-            content.append("TOTAL AMOUNT: $").append(total).append("\n");
-            content.append("====================================");
+        try {
+            String itineraryContent = bookingService.generateItineraryText(bookingId);
 
             // Build custom dialog so we can add inline .md/.csv export buttons
             final JDialog dialog = new JDialog((java.awt.Frame) SwingUtilities.getWindowAncestor(this),
@@ -490,7 +330,7 @@ public class BookingPanel extends JPanel implements ActionListener {
             dialog.setSize(640, 460);
             dialog.setLocationRelativeTo(this);
 
-            JTextArea area = new JTextArea(content.toString());
+            JTextArea area = new JTextArea(itineraryContent);
             area.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 12));
             area.setEditable(false);
             JScrollPane scroll = new JScrollPane(area);
@@ -542,7 +382,7 @@ public class BookingPanel extends JPanel implements ActionListener {
 
             dialog.setVisible(true);
 
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error building itinerary: " + ex.getMessage());
         }
     }
@@ -653,13 +493,11 @@ public class BookingPanel extends JPanel implements ActionListener {
 
         int choice = JOptionPane.showConfirmDialog(this, confirmMsg, "Confirm Booking Cancellation", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (choice == JOptionPane.YES_OPTION) {
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("DELETE FROM bookings WHERE booking_id = ?")) {
-                ps.setInt(1, bookingId);
-                ps.executeUpdate();
+            try {
+                bookingService.cancelBooking(bookingId);
                 JOptionPane.showMessageDialog(this, "Booking cancelled successfully.");
                 loadBookings();
-            } catch (SQLException ex) {
+            } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "Error cancelling booking: " + ex.getMessage());
             }
         }
