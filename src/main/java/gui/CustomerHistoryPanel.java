@@ -1,6 +1,5 @@
 package gui;
 
-import database.DBConnection;
 import service.BookingManagementService;
 
 import javax.swing.*;
@@ -9,10 +8,7 @@ import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.util.List;
 
 /**
  * Read-only panel view displaying the authenticated customer's previous completed bookings
@@ -88,54 +84,22 @@ public class CustomerHistoryPanel extends JPanel implements ActionListener {
         int totalTrips = 0;
         double totalExpenditure = 0.0;
 
-        String sql = "SELECT * FROM bookings WHERE username = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, parent.getCurrentUser());
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    totalTrips++;
-                    int bookingId = rs.getInt("booking_id");
-                    String flightId = rs.getString("flight_id");
-                    String hotelId = rs.getString("hotel_id");
-                    double totalPrice = rs.getDouble("total_price");
-                    totalExpenditure += totalPrice;
-
-                    String flightRoute = "None";
-                    if (flightId != null && !flightId.isBlank()) {
-                        try (PreparedStatement psF = conn.prepareStatement("SELECT departure, arrival FROM flights WHERE flight_id = ?")) {
-                            psF.setString(1, flightId);
-                            try (ResultSet rsF = psF.executeQuery()) {
-                                if (rsF.next()) {
-                                    flightRoute = rsF.getString("departure") + " -> " + rsF.getString("arrival");
-                                }
-                            }
-                        }
-                    }
-
-                    String hotelName = "None";
-                    if (hotelId != null && !hotelId.isBlank()) {
-                        try (PreparedStatement psH = conn.prepareStatement("SELECT name FROM hotels WHERE hotel_id = ?")) {
-                            psH.setString(1, hotelId);
-                            try (ResultSet rsH = psH.executeQuery()) {
-                                if (rsH.next()) {
-                                    hotelName = rsH.getString("name");
-                                }
-                            }
-                        }
-                    }
-
-                    historyModel.addRow(new Object[]{
-                            bookingId,
-                            flightId != null ? flightId : "N/A",
-                            flightRoute,
-                            hotelId != null ? hotelId : "N/A",
-                            hotelName,
-                            String.format("$%.2f", totalPrice)
-                    });
-                }
+        try {
+            List<Object[]> rows = bookingService.getCustomerHistory(parent.getCurrentUser());
+            for (Object[] row : rows) {
+                totalTrips++;
+                double totalPrice = ((Number) row[5]).doubleValue();
+                totalExpenditure += totalPrice;
+                historyModel.addRow(new Object[]{
+                        row[0],
+                        row[1],
+                        row[2],
+                        row[3],
+                        row[4],
+                        String.format("$%.2f", totalPrice)
+                });
             }
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error loading travel history: " + ex.getMessage());
         }
 

@@ -1,14 +1,12 @@
 package gui;
 
-import database.DBConnection;
 import model.User;
+import service.CustomerRegistryService;
 import service.PasswordUtil;
 
 import javax.swing.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.lang.reflect.Method;
-import java.sql.*;
 
 /**
  * Login and registration view for authentication in the Travel Booking System.
@@ -21,9 +19,7 @@ public class LoginFrame extends JFrame implements ActionListener {
     private JPasswordField txtPassword;
     private JButton btnLogin;
     private JButton btnRegister;
-    private Object userTableInstance = null;
-    private Method hashTablePutMethod = null;
-    private Method hashTableGetMethod = null;
+    private final CustomerRegistryService customerService = new CustomerRegistryService();
 
     private int failedAttempts = 0;
     private Timer throttleTimer = null;
@@ -39,41 +35,17 @@ public class LoginFrame extends JFrame implements ActionListener {
         setLocationRelativeTo(null);
         setLayout(null);
 
-        initHashTableReflection();
         loadUsersIntoHashTable();
         initUI();
     }
 
     /**
-     * Initializes reflection handles for {@code ds.CustomerHashTable} if available.
-     */
-    private void initHashTableReflection() {
-        try {
-            Class<?> hashTableClass = Class.forName("ds.CustomerHashTable");
-            userTableInstance = hashTableClass.getDeclaredConstructor(int.class).newInstance(20);
-            hashTablePutMethod = hashTableClass.getMethod("put", String.class, User.class);
-            hashTableGetMethod = hashTableClass.getMethod("get", String.class);
-        } catch (Exception ignored) {
-            // CustomerHashTable is optional / decoupled
-        }
-    }
-
-    /**
-     * Loads existing users from the MySQL database into the hash table cache via reflection.
+     * Loads existing users from the MySQL database into the hash table cache via {@link CustomerRegistryService}.
      */
     private void loadUsersIntoHashTable() {
-        try (Connection conn = DBConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery("SELECT * FROM users")) {
-            while (rs.next()) {
-                User u = new User(rs.getString("username"), rs.getString("password"), rs.getString("role"));
-                if (userTableInstance != null && hashTablePutMethod != null) {
-                    try {
-                        hashTablePutMethod.invoke(userTableInstance, u.getUsername(), u);
-                    } catch (Exception ignored) {}
-                }
-            }
-        } catch (SQLException ex) {
+        try {
+            customerService.loadUsersIntoCache();
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Database Connection Error: " + ex.getMessage());
         }
     }
@@ -160,24 +132,11 @@ public class LoginFrame extends JFrame implements ActionListener {
             String pass = new String(passChars).trim();
 
             User u = null;
-            if (userTableInstance != null && hashTableGetMethod != null) {
-                try {
-                    u = (User) hashTableGetMethod.invoke(userTableInstance, user);
-                } catch (Exception ignored) {}
-            }
+            try {
+                u = customerService.authenticate(user, pass);
+            } catch (Exception ignored) {}
 
-            if (u == null) {
-                try (Connection conn = DBConnection.getConnection();
-                     PreparedStatement ps = conn.prepareStatement("SELECT * FROM users WHERE username = ?")) {
-                    ps.setString(1, user);
-                    ResultSet rs = ps.executeQuery();
-                    if (rs.next()) {
-                        u = new User(rs.getString("username"), rs.getString("password"), rs.getString("role"));
-                    }
-                } catch (SQLException ignored) {}
-            }
-
-            if (u != null && PasswordUtil.verifyPassword(pass, u.getPassword())) {
+            if (u != null) {
                 failedAttempts = 0;
                 if (throttleTimer != null && throttleTimer.isRunning()) {
                     throttleTimer.stop();
@@ -215,23 +174,13 @@ public class LoginFrame extends JFrame implements ActionListener {
                 return;
             }
 
-            String hashedPassword = PasswordUtil.hashPassword(pass);
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("INSERT INTO users(username, password, role) VALUES(?, ?, 'CUSTOMER')")) {
-                ps.setString(1, user);
-                ps.setString(2, hashedPassword);
-                ps.executeUpdate();
-
-                if (userTableInstance != null && hashTablePutMethod != null) {
-                    try {
-                        hashTablePutMethod.invoke(userTableInstance, user, new User(user, hashedPassword, "CUSTOMER"));
-                    } catch (Exception ignored) {}
-                }
+            try {
+                customerService.registerCustomer(user, pass);
 
                 txtUsername.setText("");
                 txtPassword.setText("");
                 JOptionPane.showMessageDialog(this, "Customer Registered Successfully!");
-            } catch (SQLException ex) {
+            } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "Registration failed or user exists: " + ex.getMessage());
             }
         }

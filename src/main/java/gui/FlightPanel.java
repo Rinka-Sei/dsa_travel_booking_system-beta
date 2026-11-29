@@ -1,7 +1,7 @@
 package gui;
 
-import database.DBConnection;
 import model.Flight;
+import service.FlightCatalogService;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -10,7 +10,6 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.lang.reflect.Method;
-import java.sql.*;
 import java.util.List;
 
 /**
@@ -34,6 +33,7 @@ public class FlightPanel extends JPanel implements ActionListener {
     private JTable tblFlights;
     private DefaultTableModel flightModel;
     private MainFrame parentFrame;
+    private final FlightCatalogService flightService = new FlightCatalogService();
 
     /**
      * Constructs the FlightPanel view and initializes its layout and components.
@@ -200,15 +200,16 @@ public class FlightPanel extends JPanel implements ActionListener {
                 return;
             }
 
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("INSERT INTO flights(flight_id, departure, departure_time, arrival, arrival_time, price) VALUES(?, ?, ?, ?, ?, ?)")) {
-                ps.setString(1, txtFlightId.getText().trim());
-                ps.setString(2, txtDep.getText().trim());
-                ps.setString(3, depTimeInput);
-                ps.setString(4, txtArr.getText().trim());
-                ps.setString(5, arrTimeInput);
-                ps.setDouble(6, Double.parseDouble(txtFlightPrice.getText().trim()));
-                ps.executeUpdate();
+            try {
+                Flight flight = new Flight(
+                        txtFlightId.getText().trim(),
+                        txtDep.getText().trim(),
+                        depTimeInput,
+                        txtArr.getText().trim(),
+                        arrTimeInput,
+                        Double.parseDouble(txtFlightPrice.getText().trim())
+                );
+                flightService.addFlight(flight);
 
                 // Clear all input textfields after adding
                 txtFlightId.setText("");
@@ -244,15 +245,16 @@ public class FlightPanel extends JPanel implements ActionListener {
                 return;
             }
 
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("UPDATE flights SET departure = ?, departure_time = ?, arrival = ?, arrival_time = ?, price = ? WHERE flight_id = ?")) {
-                ps.setString(1, txtDep.getText().trim());
-                ps.setString(2, depTimeInput);
-                ps.setString(3, txtArr.getText().trim());
-                ps.setString(4, arrTimeInput);
-                ps.setDouble(5, Double.parseDouble(txtFlightPrice.getText().trim()));
-                ps.setString(6, txtFlightId.getText().trim());
-                ps.executeUpdate();
+            try {
+                Flight flight = new Flight(
+                        txtFlightId.getText().trim(),
+                        txtDep.getText().trim(),
+                        depTimeInput,
+                        txtArr.getText().trim(),
+                        arrTimeInput,
+                        Double.parseDouble(txtFlightPrice.getText().trim())
+                );
+                flightService.updateFlight(flight);
 
                 loadFlightsBST();
                 if (parentFrame != null) {
@@ -285,16 +287,14 @@ public class FlightPanel extends JPanel implements ActionListener {
                 return;
             }
 
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("DELETE FROM flights WHERE flight_id = ?")) {
-                ps.setString(1, flightId);
-                ps.executeUpdate();
+            try {
+                flightService.deleteFlight(flightId);
                 loadFlightsBST();
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
                 JOptionPane.showMessageDialog(this, "Flight removed successfully.");
-            } catch (SQLException ex) {
+            } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "Error removing flight: " + ex.getMessage());
             }
         } else if (e.getSource() == btnSortBST) {
@@ -338,35 +338,21 @@ public class FlightPanel extends JPanel implements ActionListener {
      */
     public void loadFlightsBST() {
         flightModel.setRowCount(0);
-        java.util.List<Flight> rawFlights = new java.util.ArrayList<>();
-        try (Connection conn = DBConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery("SELECT * FROM flights")) {
-            while (rs.next()) {
-                rawFlights.add(new Flight(
-                        rs.getString("flight_id"),
-                        rs.getString("departure"),
-                        rs.getString("departure_time"),
-                        rs.getString("arrival"),
-                        rs.getString("arrival_time"),
-                        rs.getDouble("price")
-                ));
+        try {
+            List<Flight> displayFlights = flightService.getSortedFlightsBST();
+            for (Flight f : displayFlights) {
+                flightModel.addRow(new Object[]{
+                        f.getFlightId(),
+                        f.getDeparture(),
+                        f.getDepartureTime(),
+                        f.getArrival(),
+                        f.getArrivalTime(),
+                        f.getPrice()
+                });
             }
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error loading flights: " + ex.getMessage());
             return;
-        }
-
-        List<Flight> displayFlights = sortFlightsWithReflection(rawFlights);
-        for (Flight f : displayFlights) {
-            flightModel.addRow(new Object[]{
-                    f.getFlightId(),
-                    f.getDeparture(),
-                    f.getDepartureTime(),
-                    f.getArrival(),
-                    f.getArrivalTime(),
-                    f.getPrice()
-            });
         }
 
         if (parentFrame != null) {
@@ -380,25 +366,24 @@ public class FlightPanel extends JPanel implements ActionListener {
      * @param query the search substring
      */
     private void filterFlights(String query) {
+        if (query == null || query.isBlank()) {
+            loadFlightsBST();
+            return;
+        }
         flightModel.setRowCount(0);
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT * FROM flights WHERE LOWER(departure) LIKE ? OR LOWER(arrival) LIKE ?")) {
-            String searchPattern = "%" + query.toLowerCase() + "%";
-            ps.setString(1, searchPattern);
-            ps.setString(2, searchPattern);
-
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
+        try {
+            List<Flight> flights = flightService.searchFlights(query);
+            for (Flight f : flights) {
                 flightModel.addRow(new Object[]{
-                        rs.getString("flight_id"),
-                        rs.getString("departure"),
-                        rs.getString("departure_time"),
-                        rs.getString("arrival"),
-                        rs.getString("arrival_time"),
-                        rs.getDouble("price")
+                        f.getFlightId(),
+                        f.getDeparture(),
+                        f.getDepartureTime(),
+                        f.getArrival(),
+                        f.getArrivalTime(),
+                        f.getPrice()
                 });
             }
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Search error: " + ex.getMessage());
         }
 

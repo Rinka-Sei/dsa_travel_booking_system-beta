@@ -1,9 +1,7 @@
 package gui;
 
-import database.DBConnection;
-import model.Flight;
-import model.Hotel;
 import model.PackageDeal;
+import service.BookingManagementService;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -12,7 +10,6 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.lang.reflect.Method;
-import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,6 +27,7 @@ public class PackagePanel extends JPanel implements ActionListener {
     private JTable tblPackages;
     private DefaultTableModel packageModel;
     private MainFrame parentFrame;
+    private final BookingManagementService bookingService = new BookingManagementService();
 
     private boolean priceAscending = true;
     private boolean ratingAscending = false;
@@ -150,17 +148,12 @@ public class PackagePanel extends JPanel implements ActionListener {
         String hId = tblPackages.getValueAt(selectedRow, 2).toString();
         double totalPrice = Double.parseDouble(tblPackages.getValueAt(selectedRow, 5).toString());
 
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("INSERT INTO bookings(username, flight_id, hotel_id, total_price) VALUES(?, ?, ?, ?)")) {
-            ps.setString(1, parentFrame.getCurrentUser());
-            ps.setString(2, fId);
-            ps.setString(3, hId);
-            ps.setDouble(4, totalPrice);
-            ps.executeUpdate();
+        try {
+            bookingService.createBooking(parentFrame.getCurrentUser(), fId, hId, totalPrice);
 
             JOptionPane.showMessageDialog(this, "Package Booked Successfully!");
             parentFrame.refreshBookingPanel();
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Booking Failed: " + ex.getMessage());
         }
     }
@@ -172,47 +165,12 @@ public class PackagePanel extends JPanel implements ActionListener {
      * @return a {@link List} of destination-matched {@link PackageDeal} objects
      */
     private List<PackageDeal> fetchAllPackages() {
-        List<PackageDeal> packages = new ArrayList<>();
-        try (Connection conn = DBConnection.getConnection();
-             Statement stmt1 = conn.createStatement();
-             ResultSet rsF = stmt1.executeQuery("SELECT * FROM flights")) {
-
-            List<Flight> flights = new ArrayList<>();
-            while (rsF.next()) {
-                flights.add(new Flight(
-                        rsF.getString("flight_id"),
-                        rsF.getString("departure"),
-                        rsF.getString("departure_time"),
-                        rsF.getString("arrival"),
-                        rsF.getString("arrival_time"),
-                        rsF.getDouble("price")
-                ));
-            }
-
-            Statement stmt2 = conn.createStatement();
-            ResultSet rsH = stmt2.executeQuery("SELECT * FROM hotels");
-            List<Hotel> hotels = new ArrayList<>();
-            while (rsH.next()) {
-                hotels.add(new Hotel(
-                        rsH.getString("hotel_id"),
-                        rsH.getString("name"),
-                        rsH.getString("location"),
-                        rsH.getDouble("rating"),
-                        rsH.getDouble("price_per_night")
-                ));
-            }
-
-            for (Flight f : flights) {
-                for (Hotel h : hotels) {
-                    if (PackageDeal.isDestinationMatch(f.getArrival(), h.getLocation())) {
-                        packages.add(new PackageDeal(f, h));
-                    }
-                }
-            }
-        } catch (SQLException ex) {
+        try {
+            return bookingService.getDestinationMatchedPackages();
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error fetching packages: " + ex.getMessage());
+            return new ArrayList<>();
         }
-        return packages;
     }
 
     /**

@@ -1,6 +1,7 @@
 package gui;
 
-import database.DBConnection;
+import model.Hotel;
+import service.BookingManagementService;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -8,7 +9,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.sql.*;
+import java.util.List;
 
 /**
  * Panel view for managing and searching hotel listings.
@@ -29,6 +30,7 @@ public class HotelPanel extends JPanel implements ActionListener {
     private JTable tblHotels;
     private DefaultTableModel hotelModel;
     private MainFrame parentFrame;
+    private final BookingManagementService bookingService = new BookingManagementService();
 
     /**
      * Constructs the HotelPanel view and initializes components.
@@ -167,14 +169,15 @@ public class HotelPanel extends JPanel implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == btnAdd) {
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("INSERT INTO hotels VALUES(?, ?, ?, ?, ?)")) {
-                ps.setString(1, txtHotelId.getText().trim());
-                ps.setString(2, txtHotelName.getText().trim());
-                ps.setString(3, txtLocation.getText().trim());
-                ps.setDouble(4, Double.parseDouble(txtRating.getText().trim()));
-                ps.setDouble(5, Double.parseDouble(txtHotelPrice.getText().trim()));
-                ps.executeUpdate();
+            try {
+                Hotel hotel = new Hotel(
+                        txtHotelId.getText().trim(),
+                        txtHotelName.getText().trim(),
+                        txtLocation.getText().trim(),
+                        Double.parseDouble(txtRating.getText().trim()),
+                        Double.parseDouble(txtHotelPrice.getText().trim())
+                );
+                bookingService.addHotel(hotel);
 
                 // Clear all input textfields after adding
                 txtHotelId.setText("");
@@ -197,14 +200,15 @@ public class HotelPanel extends JPanel implements ActionListener {
                 JOptionPane.showMessageDialog(this, "Please select a hotel from the table to update.");
                 return;
             }
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("UPDATE hotels SET name = ?, location = ?, rating = ?, price_per_night = ? WHERE hotel_id = ?")) {
-                ps.setString(1, txtHotelName.getText().trim());
-                ps.setString(2, txtLocation.getText().trim());
-                ps.setDouble(3, Double.parseDouble(txtRating.getText().trim()));
-                ps.setDouble(4, Double.parseDouble(txtHotelPrice.getText().trim()));
-                ps.setString(5, txtHotelId.getText().trim());
-                ps.executeUpdate();
+            try {
+                Hotel hotel = new Hotel(
+                        txtHotelId.getText().trim(),
+                        txtHotelName.getText().trim(),
+                        txtLocation.getText().trim(),
+                        Double.parseDouble(txtRating.getText().trim()),
+                        Double.parseDouble(txtHotelPrice.getText().trim())
+                );
+                bookingService.updateHotel(hotel);
 
                 loadHotels();
                 if (parentFrame != null) {
@@ -238,16 +242,14 @@ public class HotelPanel extends JPanel implements ActionListener {
                 return;
             }
 
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("DELETE FROM hotels WHERE hotel_id = ?")) {
-                ps.setString(1, hotelId);
-                ps.executeUpdate();
+            try {
+                bookingService.deleteHotel(hotelId);
                 loadHotels();
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
                 JOptionPane.showMessageDialog(this, "Hotel removed successfully.");
-            } catch (SQLException ex) {
+            } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "Error removing hotel: " + ex.getMessage());
             }
         }
@@ -258,13 +260,12 @@ public class HotelPanel extends JPanel implements ActionListener {
      */
     public void loadHotels() {
         hotelModel.setRowCount(0);
-        try (Connection conn = DBConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery("SELECT * FROM hotels")) {
-            while (rs.next()) {
-                hotelModel.addRow(new Object[]{rs.getString("hotel_id"), rs.getString("name"), rs.getString("location"), rs.getDouble("rating"), rs.getDouble("price_per_night")});
+        try {
+            List<Hotel> hotels = bookingService.getAllHotels();
+            for (Hotel h : hotels) {
+                hotelModel.addRow(new Object[]{h.getHotelId(), h.getName(), h.getLocation(), h.getRating(), h.getPricePerNight()});
             }
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error loading hotels: " + ex.getMessage());
         }
 
@@ -279,18 +280,17 @@ public class HotelPanel extends JPanel implements ActionListener {
      * @param query the search substring
      */
     private void filterHotels(String query) {
+        if (query == null || query.isBlank()) {
+            loadHotels();
+            return;
+        }
         hotelModel.setRowCount(0);
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT * FROM hotels WHERE LOWER(location) LIKE ? OR LOWER(name) LIKE ?")) {
-            String searchPattern = "%" + query.toLowerCase() + "%";
-            ps.setString(1, searchPattern);
-            ps.setString(2, searchPattern);
-
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                hotelModel.addRow(new Object[]{rs.getString("hotel_id"), rs.getString("name"), rs.getString("location"), rs.getDouble("rating"), rs.getDouble("price_per_night")});
+        try {
+            List<Hotel> hotels = bookingService.searchHotels(query);
+            for (Hotel h : hotels) {
+                hotelModel.addRow(new Object[]{h.getHotelId(), h.getName(), h.getLocation(), h.getRating(), h.getPricePerNight()});
             }
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Search error: " + ex.getMessage());
         }
 

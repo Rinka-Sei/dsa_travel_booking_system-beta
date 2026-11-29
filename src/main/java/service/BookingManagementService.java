@@ -2,7 +2,9 @@ package service;
 
 import database.DBConnection;
 import model.Booking;
+import model.Flight;
 import model.Hotel;
+import model.PackageDeal;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -210,6 +212,315 @@ public class BookingManagementService {
             }
         }
         return list;
+    }
+
+    /**
+     * Validates flight/hotel existence and destination matching, then creates a new booking.
+     *
+     * @param username customer username
+     * @param flightId optional flight ID
+     * @param hotelId  optional hotel ID
+     * @throws IllegalArgumentException if flight/hotel is missing or destinations do not match
+     * @throws SQLException             on database error
+     */
+    public void createBookingWithValidation(String username, String flightId, String hotelId) throws SQLException {
+        String cleanFlightId = flightId != null ? flightId.trim() : "";
+        String cleanHotelId = hotelId != null ? hotelId.trim() : "";
+        if (cleanFlightId.isEmpty() && cleanHotelId.isEmpty()) {
+            throw new IllegalArgumentException("Please enter at least a Flight ID or Hotel ID.");
+        }
+
+        try (Connection conn = DBConnection.getConnection()) {
+            double total = calculateValidatedTotal(conn, cleanFlightId, cleanHotelId);
+            String sql = "INSERT INTO bookings(username, flight_id, hotel_id, total_price) VALUES(?, ?, ?, ?)";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, username);
+                ps.setString(2, cleanFlightId.isEmpty() ? null : cleanFlightId);
+                ps.setString(3, cleanHotelId.isEmpty() ? null : cleanHotelId);
+                ps.setDouble(4, total);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    /**
+     * Updates an existing booking's flight and/or hotel after validating existence and destination match.
+     *
+     * @param bookingId booking identifier
+     * @param flightId  updated flight ID
+     * @param hotelId   updated hotel ID
+     * @throws IllegalArgumentException if flight/hotel is missing or destinations do not match
+     * @throws SQLException             on database error
+     */
+    public void updateBooking(int bookingId, String flightId, String hotelId) throws SQLException {
+        String cleanFlightId = flightId != null ? flightId.trim() : "";
+        String cleanHotelId = hotelId != null ? hotelId.trim() : "";
+        if (cleanFlightId.isEmpty() && cleanHotelId.isEmpty()) {
+            throw new IllegalArgumentException("A booking must contain a flight or hotel.");
+        }
+
+        try (Connection conn = DBConnection.getConnection()) {
+            double total = calculateValidatedTotal(conn, cleanFlightId, cleanHotelId);
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE bookings SET flight_id = ?, hotel_id = ?, total_price = ? WHERE booking_id = ?")) {
+                ps.setString(1, cleanFlightId.isEmpty() ? null : cleanFlightId);
+                ps.setString(2, cleanHotelId.isEmpty() ? null : cleanHotelId);
+                ps.setDouble(3, total);
+                ps.setInt(4, bookingId);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    /**
+     * Searches bookings by customer username or flight identifier, scoped to the caller's role.
+     *
+     * @param query       search substring
+     * @param currentUser logged-in username
+     * @param isAdmin     whether the user is an administrator
+     * @return matching bookings
+     * @throws SQLException on database error
+     */
+    public List<Booking> searchBookings(String query, String currentUser, boolean isAdmin) throws SQLException {
+        if (query == null || query.isBlank()) {
+            return getBookings(currentUser, isAdmin);
+        }
+        List<Booking> list = new ArrayList<>();
+        String pattern = "%" + query.trim().toLowerCase() + "%";
+        String sql = isAdmin
+                ? "SELECT * FROM bookings WHERE LOWER(username) LIKE ? OR LOWER(IFNULL(flight_id, '')) LIKE ?"
+                : "SELECT * FROM bookings WHERE username = ? AND LOWER(IFNULL(flight_id, '')) LIKE ?";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (isAdmin) {
+                ps.setString(1, pattern);
+                ps.setString(2, pattern);
+            } else {
+                ps.setString(1, currentUser);
+                ps.setString(2, pattern);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new Booking(
+                            rs.getInt("booking_id"),
+                            rs.getString("username"),
+                            rs.getString("flight_id"),
+                            rs.getString("hotel_id"),
+                            rs.getDouble("total_price")
+                    ));
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * Builds destination-matched flight and hotel package deals from the database.
+     *
+     * @return list of matched {@link PackageDeal} objects
+     * @throws SQLException on database error
+     */
+    public List<PackageDeal> getDestinationMatchedPackages() throws SQLException {
+        List<Flight> flights = new ArrayList<>();
+        List<Hotel> hotels = new ArrayList<>();
+        List<PackageDeal> packages = new ArrayList<>();
+
+        try (Connection conn = DBConnection.getConnection()) {
+            try (Statement stmt1 = conn.createStatement();
+                 ResultSet rsF = stmt1.executeQuery("SELECT * FROM flights")) {
+                while (rsF.next()) {
+                    flights.add(new Flight(
+                            rsF.getString("flight_id"),
+                            rsF.getString("departure"),
+                            rsF.getString("departure_time"),
+                            rsF.getString("arrival"),
+                            rsF.getString("arrival_time"),
+                            rsF.getDouble("price")
+                    ));
+                }
+            }
+
+            try (Statement stmt2 = conn.createStatement();
+                 ResultSet rsH = stmt2.executeQuery("SELECT * FROM hotels")) {
+                while (rsH.next()) {
+                    hotels.add(new Hotel(
+                            rsH.getString("hotel_id"),
+                            rsH.getString("name"),
+                            rsH.getString("location"),
+                            rsH.getDouble("rating"),
+                            rsH.getDouble("price_per_night")
+                    ));
+                }
+            }
+        }
+
+        for (Flight f : flights) {
+            for (Hotel h : hotels) {
+                if (PackageDeal.isDestinationMatch(f.getArrival(), h.getLocation())) {
+                    packages.add(new PackageDeal(f, h));
+                }
+            }
+        }
+        return packages;
+    }
+
+    /**
+     * Retrieves formatted booking history rows for a specific customer.
+     * Each row contains: bookingId (Integer), flightId (String), flightRoute (String),
+     * hotelId (String), hotelName (String), totalPrice (Double).
+     *
+     * @param username customer username
+     * @return list of history row arrays
+     * @throws SQLException on database error
+     */
+    public List<Object[]> getCustomerHistory(String username) throws SQLException {
+        List<Object[]> rows = new ArrayList<>();
+        String sql = "SELECT b.booking_id, b.flight_id, b.hotel_id, b.total_price, "
+                + "f.departure, f.arrival, h.name AS hotel_name "
+                + "FROM bookings b "
+                + "LEFT JOIN flights f ON b.flight_id = f.flight_id "
+                + "LEFT JOIN hotels h ON b.hotel_id = h.hotel_id "
+                + "WHERE b.username = ?";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String flightId = rs.getString("flight_id");
+                    String hotelId = rs.getString("hotel_id");
+                    String dep = rs.getString("departure");
+                    String arr = rs.getString("arrival");
+                    String flightRoute = (dep != null && arr != null) ? (dep + " -> " + arr) : "None";
+                    String hotelName = rs.getString("hotel_name");
+                    if (hotelName == null) {
+                        hotelName = "None";
+                    }
+
+                    rows.add(new Object[]{
+                            rs.getInt("booking_id"),
+                            flightId != null ? flightId : "N/A",
+                            flightRoute,
+                            hotelId != null ? hotelId : "N/A",
+                            hotelName,
+                            rs.getDouble("total_price")
+                    });
+                }
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * Generates a plain-text travel itinerary and invoice summary for the given booking.
+     *
+     * @param bookingId booking identifier
+     * @return formatted itinerary and invoice text
+     * @throws SQLException on database error
+     */
+    public String generateItineraryText(int bookingId) throws SQLException {
+        String username = "";
+        String flightId = null;
+        String hotelId = null;
+        double totalPrice = 0.0;
+
+        try (Connection conn = DBConnection.getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM bookings WHERE booking_id = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return "Booking ID " + bookingId + " not found.";
+                    }
+                    username = rs.getString("username");
+                    flightId = rs.getString("flight_id");
+                    hotelId = rs.getString("hotel_id");
+                    totalPrice = rs.getDouble("total_price");
+                }
+            }
+
+            StringBuilder content = new StringBuilder();
+            content.append("=== TRAVEL ITINERARY & INVOICE ===\n");
+            content.append("Booking ID: ").append(bookingId).append("\n");
+            content.append("Customer: ").append(username).append("\n\n");
+
+            if (flightId != null) {
+                try (PreparedStatement psF = conn.prepareStatement("SELECT * FROM flights WHERE flight_id = ?")) {
+                    psF.setString(1, flightId);
+                    try (ResultSet rsF = psF.executeQuery()) {
+                        if (rsF.next()) {
+                            content.append("[FLIGHT DETAILS]\n")
+                                    .append("Flight ID: ").append(rsF.getString("flight_id")).append("\n")
+                                    .append("From: ").append(rsF.getString("departure")).append(" (").append(rsF.getString("departure_time")).append(" HRS)\n")
+                                    .append("To: ").append(rsF.getString("arrival")).append(" (").append(rsF.getString("arrival_time")).append(" HRS)\n")
+                                    .append("Price: $").append(String.format("%.2f", rsF.getDouble("price"))).append("\n\n");
+                        }
+                    }
+                }
+            } else {
+                content.append("[FLIGHT DETAILS]: No flight booked.\n\n");
+            }
+
+            if (hotelId != null) {
+                try (PreparedStatement psH = conn.prepareStatement("SELECT * FROM hotels WHERE hotel_id = ?")) {
+                    psH.setString(1, hotelId);
+                    try (ResultSet rsH = psH.executeQuery()) {
+                        if (rsH.next()) {
+                            content.append("[HOTEL DETAILS]\n")
+                                    .append("Hotel: ").append(rsH.getString("name")).append("\n")
+                                    .append("Location: ").append(rsH.getString("location")).append("\n")
+                                    .append("Rating: ").append(rsH.getDouble("rating")).append(" Stars\n")
+                                    .append("Price/Night: $").append(String.format("%.2f", rsH.getDouble("price_per_night"))).append("\n\n");
+                        }
+                    }
+                }
+            } else {
+                content.append("[HOTEL DETAILS]: No hotel booked.\n\n");
+            }
+
+            content.append("------------------------------------\n");
+            content.append("TOTAL AMOUNT: $").append(totalPrice).append("\n");
+            content.append("====================================");
+            return content.toString();
+        }
+    }
+
+    private double calculateValidatedTotal(Connection conn, String flightId, String hotelId) throws SQLException {
+        double total = 0.0;
+        String arrival = null;
+        String location = null;
+
+        if (!flightId.isEmpty()) {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT arrival, price FROM flights WHERE flight_id = ?")) {
+                ps.setString(1, flightId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalArgumentException("Flight ID '" + flightId + "' not found.");
+                    }
+                    arrival = rs.getString("arrival");
+                    total += rs.getDouble("price");
+                }
+            }
+        }
+
+        if (!hotelId.isEmpty()) {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT location, price_per_night FROM hotels WHERE hotel_id = ?")) {
+                ps.setString(1, hotelId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalArgumentException("Hotel ID '" + hotelId + "' not found.");
+                    }
+                    location = rs.getString("location");
+                    total += rs.getDouble("price_per_night");
+                }
+            }
+        }
+
+        if (arrival != null && location != null && !PackageDeal.isDestinationMatch(arrival, location)) {
+            throw new IllegalArgumentException("Destination mismatch! Flight arrival ('" + arrival
+                    + "') does not match hotel location ('" + location + "').");
+        }
+        return total;
     }
 
     // ==================== ADMINISTRATIVE REPORT GENERATION ====================
