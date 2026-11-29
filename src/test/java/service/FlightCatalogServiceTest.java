@@ -49,4 +49,26 @@ public class FlightCatalogServiceTest {
         assertNotNull(nullResult);
         assertTrue(nullResult.isEmpty());
     }
+
+    @Test
+    @DisplayName("insertIntoFlightBst persists flights across calls in the backing BST")
+    public void testAddFlightPersistsIntoBST() {
+        FlightCatalogService service = new FlightCatalogService();
+
+        Flight f1 = new Flight("FL201", "NYC", "16:30", "LAX", "19:45", 350.0);
+        Flight f2 = new Flight("FL202", "NYC", "07:15", "BOS", "08:30", 140.0);
+
+        service.insertIntoFlightBst(f1);
+        service.insertIntoFlightBst(f2);
+
+        List<Flight> cached = service.getCachedSortedFlights();
+        assertEquals(2, cached.size(), "Both inserted flights must persist in the backing BST.");
+        assertEquals("FL202", cached.get(0).getFlightId());
+        assertEquals("FL201", cached.get(1).getFlightId());
+        assertNotNull(service.searchFlightInBst("FL201"));
+
+        assertTrue(service.deleteFromFlightBst("FL202"));
+        assertNull(service.searchFlightInBst("FL202"));
+        assertEquals(1, service.getCachedSortedFlights().size());
+    }
 }
