@@ -81,4 +81,77 @@ public class FlightBSTTest {
         assertEquals("10:00", sorted.get(0).getDepartureTime());
         assertEquals("10:00", sorted.get(1).getDepartureTime());
     }
+
+    @Test
+    public void testSearchExistingAndMissing() {
+        flightBST.insert(new Flight("FL301", "NYC", "14:00", "LAX", "17:00", 320.0));
+        flightBST.insert(new Flight("FL302", "NYC", "09:00", "MIA", "12:00", 210.0));
+        flightBST.insert(new Flight("FL303", "NYC", "18:30", "ORD", "20:00", 190.0));
+
+        Flight found = flightBST.search("FL302");
+        assertNotNull(found, "Existing flight should be found.");
+        assertEquals("MIA", found.getArrival());
+        assertEquals("09:00", found.getDepartureTime());
+
+        assertNull(flightBST.search("FL999"), "Missing flight ID should return null.");
+        assertNull(flightBST.search(null), "Null flight ID should return null.");
+    }
+
+    @Test
+    public void testDeleteLeafNode() {
+        flightBST.insert(new Flight("FL401", "NYC", "12:00", "LAX", "15:00", 300.0));
+        flightBST.insert(new Flight("FL402", "NYC", "08:00", "BOS", "09:15", 120.0)); // leaf
+        flightBST.insert(new Flight("FL403", "NYC", "16:00", "SFO", "19:00", 350.0)); // leaf
+
+        assertTrue(flightBST.delete("FL402"), "Deleting leaf node should return true.");
+        assertNull(flightBST.search("FL402"));
+
+        List<Flight> sorted = flightBST.getSortedFlights();
+        assertEquals(2, sorted.size());
+        assertEquals("FL401", sorted.get(0).getFlightId());
+        assertEquals("FL403", sorted.get(1).getFlightId());
+    }
+
+    @Test
+    public void testDeleteNodeWithOneChild() {
+        flightBST.insert(new Flight("FL501", "NYC", "12:00", "LAX", "15:00", 300.0));
+        flightBST.insert(new Flight("FL502", "NYC", "08:00", "BOS", "09:15", 120.0));
+        flightBST.insert(new Flight("FL503", "NYC", "10:00", "DCA", "11:15", 140.0)); // right child of FL502
+
+        assertTrue(flightBST.delete("FL502"), "Deleting node with one child should return true.");
+        assertNull(flightBST.search("FL502"));
+
+        List<Flight> sorted = flightBST.getSortedFlights();
+        assertEquals(2, sorted.size());
+        assertEquals("FL503", sorted.get(0).getFlightId());
+        assertEquals("FL501", sorted.get(1).getFlightId());
+    }
+
+    @Test
+    public void testDeleteNodeWithTwoChildren() {
+        flightBST.insert(new Flight("FL601", "NYC", "12:00", "LAX", "15:00", 300.0)); // root with 2 children
+        flightBST.insert(new Flight("FL602", "NYC", "08:00", "BOS", "09:15", 120.0));
+        flightBST.insert(new Flight("FL603", "NYC", "16:00", "SFO", "19:00", 350.0));
+        flightBST.insert(new Flight("FL604", "NYC", "14:00", "DEN", "16:30", 250.0));
+        flightBST.insert(new Flight("FL605", "NYC", "18:00", "SEA", "21:00", 380.0));
+
+        assertTrue(flightBST.delete("FL601"), "Deleting node with two children should return true.");
+        assertNull(flightBST.search("FL601"));
+
+        List<Flight> sorted = flightBST.getSortedFlights();
+        assertEquals(4, sorted.size());
+        assertEquals("08:00", sorted.get(0).getDepartureTime());
+        assertEquals("14:00", sorted.get(1).getDepartureTime());
+        assertEquals("16:00", sorted.get(2).getDepartureTime());
+        assertEquals("18:00", sorted.get(3).getDepartureTime());
+    }
+
+    @Test
+    public void testDeleteMissingReturnsFalse() {
+        flightBST.insert(new Flight("FL701", "NYC", "12:00", "LAX", "15:00", 300.0));
+
+        assertFalse(flightBST.delete("FL999"), "Deleting non-existent flight should return false.");
+        assertFalse(flightBST.delete(null), "Deleting null flight ID should return false.");
+        assertEquals(1, flightBST.getSortedFlights().size());
+    }
 }
