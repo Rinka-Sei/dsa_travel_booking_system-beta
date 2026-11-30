@@ -1,6 +1,7 @@
 package gui;
 
 import service.BookingManagementService;
+import service.ExportUtil;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -11,7 +12,7 @@ import java.io.File;
 import java.util.List;
 
 /**
- * Read-only panel view displaying the authenticated customer's previous completed bookings
+ * Read-only panel view displaying all of the authenticated customer's bookings
  * and cumulative travel expenditure summary.
  * <p>
  * <b>Nightly build update:</b> Itinerary and invoice views merged into one
@@ -183,8 +184,7 @@ public class CustomerHistoryPanel extends JPanel implements ActionListener {
         dialog.add(dlgOk);
 
         dlgExportMd.addActionListener(ev -> {
-            File desktop = new File(System.getProperty("user.home"), "Desktop");
-            File outDir = (desktop.exists() && desktop.isDirectory()) ? desktop : new File(System.getProperty("user.home"));
+            File outDir = ExportUtil.getExportDirectory();
             File targetFile = new File(outDir, "invoice_" + bookingId + ".md");
             try {
                 bookingService.exportInvoiceMarkdown(bookingId, targetFile);
@@ -198,8 +198,7 @@ public class CustomerHistoryPanel extends JPanel implements ActionListener {
             }
         });
         dlgExportCsv.addActionListener(ev -> {
-            File desktop = new File(System.getProperty("user.home"), "Desktop");
-            File outDir = (desktop.exists() && desktop.isDirectory()) ? desktop : new File(System.getProperty("user.home"));
+            File outDir = ExportUtil.getExportDirectory();
             File targetFile = new File(outDir, "invoice_" + bookingId + ".csv");
             try {
                 bookingService.exportInvoiceCsv(bookingId, targetFile);

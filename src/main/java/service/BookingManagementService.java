@@ -21,12 +21,32 @@ import java.util.Map;
  * Service layer coordinating hotel CRUD, booking transactions, invoice exports, and report generation.
  * Mirrors the {@code RentalService} service architecture from the starter project blueprint.
  */
-public class BookingManagementService {
+public class BookingManagementService implements CrudService<Hotel, String> {
 
     /**
      * Constructs a BookingManagementService instance.
      */
     public BookingManagementService() {
+    }
+
+    @Override
+    public void create(Hotel entity) throws SQLException {
+        addHotel(entity);
+    }
+
+    @Override
+    public void update(Hotel entity) throws SQLException {
+        updateHotel(entity);
+    }
+
+    @Override
+    public void delete(String id) throws SQLException {
+        deleteHotel(id);
+    }
+
+    @Override
+    public List<Hotel> search(String query) throws SQLException {
+        return searchHotels(query);
     }
 
     // ==================== HOTEL CRUD ====================
