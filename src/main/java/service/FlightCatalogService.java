@@ -12,7 +12,7 @@ import java.util.List;
  * Service layer coordinating Flight operations between MySQL database and the {@code ds.FlightBST} data structure.
  * Mirrors the {@code MovieCatalog} service architecture from the starter project blueprint.
  */
-public class FlightCatalogService {
+public class FlightCatalogService implements CrudService<Flight, String> {
 
     private final Object flightBst;
     private final Method insertMethod;
@@ -44,6 +44,26 @@ public class FlightCatalogService {
         this.getSortedFlightsMethod = sorted;
         this.searchMethod = search;
         this.deleteMethod = delete;
+    }
+
+    @Override
+    public void create(Flight entity) throws SQLException {
+        addFlight(entity);
+    }
+
+    @Override
+    public void update(Flight entity) throws SQLException {
+        updateFlight(entity);
+    }
+
+    @Override
+    public void delete(String id) throws SQLException {
+        deleteFlight(id);
+    }
+
+    @Override
+    public List<Flight> search(String query) throws SQLException {
+        return searchFlights(query);
     }
 
     /**

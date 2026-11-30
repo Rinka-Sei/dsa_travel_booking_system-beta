@@ -2,6 +2,7 @@ package gui;
 
 import model.Booking;
 import service.BookingManagementService;
+import service.ExportUtil;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -171,19 +172,6 @@ public class BookingPanel extends JPanel implements ActionListener {
         } else if (e.getSource() == btnCancel) {
             cancelBooking();
         }
-    }
-
-    /**
-     * Resolves the target directory on the user's Desktop or user home directory.
-     *
-     * @return file path to the output directory
-     */
-    private File getExportDirectory() {
-        File desktop = new File(System.getProperty("user.home"), "Desktop");
-        if (desktop.exists() && desktop.isDirectory()) {
-            return desktop;
-        }
-        return new File(System.getProperty("user.home"));
     }
 
     /**
@@ -357,7 +345,7 @@ public class BookingPanel extends JPanel implements ActionListener {
 
             final int finalBookingId = bookingId;
             dlgExportMd.addActionListener(ev -> {
-                File outDir = getExportDirectory();
+                File outDir = ExportUtil.getExportDirectory();
                 File targetFile = new File(outDir, "invoice_" + finalBookingId + ".md");
                 try {
                     bookingService.exportInvoiceMarkdown(finalBookingId, targetFile);
@@ -371,7 +359,7 @@ public class BookingPanel extends JPanel implements ActionListener {
                 }
             });
             dlgExportCsv.addActionListener(ev -> {
-                File outDir = getExportDirectory();
+                File outDir = ExportUtil.getExportDirectory();
                 File targetFile = new File(outDir, "invoice_" + finalBookingId + ".csv");
                 try {
                     bookingService.exportInvoiceCsv(finalBookingId, targetFile);
@@ -441,7 +429,7 @@ public class BookingPanel extends JPanel implements ActionListener {
             dialog.add(dlgOk);
 
             dlgReportMd.addActionListener(ev -> {
-                File outDir = getExportDirectory();
+                File outDir = ExportUtil.getExportDirectory();
                 File targetFile = new File(outDir, "executive_report.md");
                 try {
                     String md = "# Executive Report\n\n```\n" + reportText + "\n```\n";
@@ -458,7 +446,7 @@ public class BookingPanel extends JPanel implements ActionListener {
                 }
             });
             dlgReportCsv.addActionListener(ev -> {
-                File outDir = getExportDirectory();
+                File outDir = ExportUtil.getExportDirectory();
                 File targetFile = new File(outDir, "executive_report.csv");
                 try {
                     bookingService.exportExecutiveReportCsv(targetFile);

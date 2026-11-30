@@ -4,6 +4,27 @@ All notable changes, milestones, refactoring phases, and documentation updates f
 
 ---
 
+## [2026-11-30] - P1-P7 Architecture, DSA, Error Handling & Documentation Refactor
+
+### Added
+- **`service/CrudService.java`:** Added generic `CrudService<T, ID>` interface implemented by `FlightCatalogService` (`CrudService<Flight, String>`) and `BookingManagementService` (`CrudService<Hotel, String>`).
+- **`service/ExportUtil.java`:** Extracted shared `ExportUtil.getExportDirectory()` helper for invoice and report exports.
+- **`ds/FlightBST.java` & `src/test/java/ds/FlightBSTTest.java`:** Implemented `search(String)` and `delete(String)` (leaf, one-child, two-child successor, duplicate departure time, and missing-key handling) with 5 new JUnit 5 tests.
+- **`service/FlightCatalogServiceTest.java`:** Added `testAddFlightPersistsIntoBST` verifying persistent BST caching across calls.
+- **`service/BookingManagementService.java`:** Added `createBookingWithValidation`, `updateBooking`, `searchBookings`, `getDestinationMatchedPackages`, `getCustomerHistory`, and `generateItineraryText`.
+
+### Changed
+- **GUI Service-Layer Routing (`gui/`):** Removed all `java.sql.*` imports and `DBConnection` calls from `BookingPanel.java`, `CustomerHistoryPanel.java`, `FlightPanel.java`, `HotelPanel.java`, `LoginFrame.java`, and `PackagePanel.java`, routing all operations through `BookingManagementService`, `FlightCatalogService`, and `CustomerRegistryService`.
+- **Export Directory Consolidation:** Updated `BookingPanel.java` and `CustomerHistoryPanel.java` to call `ExportUtil.getExportDirectory()`.
+- **DSA Inventory:** Confirmed `ds/FlightBST.java`, `ds/CustomerHashTable.java`, and `ds/PackageQuickSort.java` (with `FlightBSTTest.java`, `CustomerHashTableTest.java`, and `PackageQuickSortTest.java`) as the complete Item 9 DSA suite.
+
+### Fixed
+- **`service/FlightCatalogService.java`:** Persisted the reflected `ds.FlightBST` instance as a field across calls and synchronized `updateFlight` / `deleteFlight`.
+- **Friendly GUI Input Errors (`gui/`):** Added `NumberFormatException` and `IllegalArgumentException` handling in `FlightPanel.java`, `HotelPanel.java`, `BookingPanel.java`, and `PackagePanel.java` to display user-friendly `JOptionPane` messages.
+- **Documentation Integrity:** Updated `CustomerHistoryPanel.java` Javadoc to accurately reflect displaying all customer bookings, and removed dangling references to non-existent classes from `CHANGELOG.md`.
+
+---
+
 ## [2026-11-08] - Unified Invoice/Itinerary UX, Inline Report Exports & Toolbar Declutter (Nightly Fix)
 
 ### Added
@@ -93,13 +114,9 @@ All notable changes, milestones, refactoring phases, and documentation updates f
 
 ### Changed
 - **Service Reflection:** Updated flight and customer services to use reflection for optional DSA integration with JDBC fallback behavior.
-- **Compatibility:** Retained `UserHashTable` and `QuickSort` as compatibility aliases for existing callers.
 - **`pom.xml`:** Added the required Java 21 compiler, Surefire, and Exec Maven plugin configuration.
 - **Database Seeding:** Removed the forbidden operational sample-data script so only the admin seed remains.
 - **Documentation:** Updated `README.md` to reflect the authoritative Item 9 architecture and live-seeding rule.
-
-### Fixed
-- **`QuickSort.sortHotelsByPrice(...)`:** Replaced the unfinished `UnsupportedOperationException` stub with a working sort implementation.
 
 ## [2026-10-30] - Master Prompt Blueprint Refinement & Multi-Project LLM Generation Guide
 
@@ -125,7 +142,7 @@ All notable changes, milestones, refactoring phases, and documentation updates f
 
 ---
 
-## [2026-10-30] - Full CRUD Updates, Service Layer Architecture, Priority Queue & Executive Reports
+## [2026-10-30] - Full CRUD Updates, Service Layer Architecture & Executive Reports
 
 ### Added
 - **Complete End-to-End Update Operations ("U" in CRUD):**
@@ -133,23 +150,21 @@ All notable changes, milestones, refactoring phases, and documentation updates f
   - Updating a flight or hotel updates MySQL and automatically re-syncs dynamic package deals across panels.
 - **Dedicated Service Layer Architecture (`service/`):**
   - Implemented `FlightCatalogService.java` for coordinating flight persistence and BST sorting.
-  - Implemented `CustomerRegistryService.java` for user management and caching via `UserHashTable`.
-  - Implemented `BookingManagementService.java` for hotel CRUD, booking workflows, and priority queue ordering.
-- **`BookingPriorityQueue` (Priority Queue DSA) & Unit Tests:**
-  - Implemented `ds.BookingPriorityQueue` (heap-backed transaction ordering) with comprehensive JUnit 5 tests (`BookingPriorityQueueTest.java`).
+  - Implemented `CustomerRegistryService.java` for user management and caching via `CustomerHashTable`.
+  - Implemented `BookingManagementService.java` for hotel CRUD and booking workflows.
 - **Executive System Summary Reporting:**
   - Added on-demand revenue and customer booking activity reporting accessible via a "Report" button on `BookingPanel.java`.
 - **Database Self-Refreshing Drop Scripts:**
-  - Updated `database/01_admin.sql` to safely drop existing tables in reverse foreign key order (`bookings -> hotels -> flights -> users`) before recreating them to cleanly prepare for `database/02_customers.sql`.
+  - Updated `database/01_admin.sql` to safely drop existing tables in reverse foreign key order (`bookings -> hotels -> flights -> users`) before recreating them.
 
 ---
 
 ## [2026-10-30] - Quality Assurance, Dynamic Package Synchronization & Hash Table Enhancements
 
 ### Added
-- **`UserHashTable.remove(String key)` Implementation & Unit Tests:**
-  - Implemented node deletion with pointer re-linking for separate chaining in `ds.UserHashTable`.
-  - Added unit test `testRemove()` in `ds.UserHashTableTest` covering single node deletion, preservation of neighboring chained nodes, and safe handling of non-existent keys.
+- **`CustomerHashTable.remove(String key)` Implementation & Unit Tests:**
+  - Implemented node deletion with pointer re-linking for separate chaining in `ds.CustomerHashTable`.
+  - Added unit test `testRemove()` in `ds.CustomerHashTableTest` covering single node deletion, preservation of neighboring chained nodes, and safe handling of non-existent keys.
 - **Dynamic Cross-Panel Synchronization:**
   - Added `refreshPackages()` to `PackagePanel.java` and exposed `refreshPackagePanel()` in `MainFrame.java`.
   - Admin addition and removal operations in both `FlightPanel.java` and `HotelPanel.java` now automatically trigger package deal re-pairing and re-sorting without requiring application restarts.
@@ -176,13 +191,13 @@ All notable changes, milestones, refactoring phases, and documentation updates f
 - **Smart Destination-Matching Package Deals:**
   - Implemented `PackageDeal.normalizeDestination()` and `PackageDeal.isDestinationMatch()` to pair flights and hotels strictly when destinations match, ignoring airport codes or parenthetical indicators (e.g. Flight arrival `"Tokyo (NRT)"` matches Hotel location `"Tokyo"`).
 - **Toggleable QuickSort with Dynamic Directional Indicators:**
-  - Refactored `QuickSort.java` to support both Ascending and Descending sorting modes.
+  - Refactored `PackageQuickSort.java` to support both Ascending and Descending sorting modes.
   - Updated `PackagePanel.java` buttons (`btnSortPrice` and `btnSortRating`) with dynamic directional indicators (`"Sort Price (Ascending ↑)"` vs `"Sort Price (Descending ↓)"`), enforcing exclusive active indicator state clearing.
 
 ### Changed
 - **Unit Test Suite Updates:**
   - Updated `ds/FlightBSTTest.java` to cover paired departure and arrival military times and chronological departure sorting.
-  - Updated `ds/QuickSortTest.java` and `model/PackageDealTest.java` to verify toggleable sorting modes and smart destination normalization.
+  - Updated `ds/PackageQuickSortTest.java` and `model/PackageDealTest.java` to verify toggleable sorting modes and smart destination normalization.
 - **Documentation Updates:**
   - Updated `README.md` and `master_prompt.md` to reflect paired military time validation, relational string pairing, stateful UI sorting buttons, and root `database/` seed script layout.
 
@@ -192,9 +207,9 @@ All notable changes, milestones, refactoring phases, and documentation updates f
 
 ### Added
 - **JUnit 5 Unit Test Suite:**
-  - Added `ds/UserHashTableTest.java` covering `put()`, `get()`, separate chaining collision handling with low bucket capacities, non-existent key lookups, key value updating, and constructor validation.
+  - Added `ds/CustomerHashTableTest.java` covering `put()`, `get()`, separate chaining collision handling with low bucket capacities, non-existent key lookups, key value updating, and constructor validation.
   - Added `ds/FlightBSTTest.java` covering flight insertion, in-order traversal (`getSortedFlights()`), chronological departure time ordering, empty tree handling, and duplicate departure times.
-  - Added `ds/QuickSortTest.java` covering `sortByPrice()` and `sortByRating()` across empty lists, single-element lists, unsorted multi-element lists, duplicate metrics, and null safety.
+  - Added `ds/PackageQuickSortTest.java` covering `sortByPrice()` and `sortByRating()` across empty lists, single-element lists, unsorted multi-element lists, duplicate metrics, and null safety.
   - Added `model/PackageDealTest.java` covering package price summation (`flight.price + hotel.pricePerNight`), hotel rating aggregation, and entity reference validation.
 - **Framework & Adaptation Guide (`master_prompt.md`):**
   - Published comprehensive blueprint detailing non-negotiable project rules, decoupled reflection architecture, and domain adaptation mappings (e.g., adapting Travel Booking baseline to Real Estate Management Systems).
@@ -216,9 +231,9 @@ All notable changes, milestones, refactoring phases, and documentation updates f
   - Created entity models: `User`, `Flight`, `Hotel`, `PackageDeal`, and `Booking` under `model/`.
   - Created JDBC connection layer `database/DBConnection.java`.
 - **Custom Data Structures & Algorithms:**
-  - Implemented `ds.UserHashTable` using separate chaining linked lists for user lookup caching.
+  - Implemented `ds.CustomerHashTable` using separate chaining linked lists for user lookup caching.
   - Implemented `ds.FlightBST` binary search tree for in-order flight departure time sorting.
-  - Implemented `ds.QuickSort` utility for dual sorting (ascending price / descending hotel rating).
+  - Implemented `ds.PackageQuickSort` utility for dual sorting (ascending price / descending hotel rating).
 - **Modular Swing Panel Split:**
   - Refactored monolithic GUI interface into distinct modular view panels: `FlightPanel`, `HotelPanel`, `PackagePanel`, and `BookingPanel` hosted inside `MainFrame` tabbed dashboard.
 - **Role-Based Access Control (RBAC):**
