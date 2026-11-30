@@ -97,6 +97,12 @@ mvn test
 
 ---
 
+## 🎨 Assets
+
+- `src/main/resources/assets/app_icon.png` is a 64×64 placeholder application icon (`TBS` badge) loaded by `LoginFrame` and `MainFrame`. Replace this file with your own custom PNG icon if desired.
+
+---
+
 ## 📄 License
 
 This repository is licensed under the open-source [MIT License](LICENSE).

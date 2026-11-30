@@ -1,5 +1,8 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import model.PackageDeal;
 import service.BookingManagementService;
 
@@ -84,6 +87,12 @@ public class PackagePanel extends JPanel implements ActionListener {
         add(sp);
 
         loadPackagesQuickSort("PRICE", priceAscending);
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**
@@ -140,7 +149,7 @@ public class PackagePanel extends JPanel implements ActionListener {
     private void bookSelectedPackage() {
         int selectedRow = tblPackages.getSelectedRow();
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a package deal from the table.");
+            ThemeApplier.showMessageDialog(this, "Please select a package deal from the table.");
             return;
         }
 
@@ -150,13 +159,13 @@ public class PackagePanel extends JPanel implements ActionListener {
             double totalPrice = Double.parseDouble(tblPackages.getValueAt(selectedRow, 5).toString());
             bookingService.createBooking(parentFrame.getCurrentUser(), fId, hId, totalPrice);
 
-            JOptionPane.showMessageDialog(this, "Package Booked Successfully!");
+            ThemeApplier.showMessageDialog(this, "Package Booked Successfully!");
             parentFrame.refreshBookingPanel();
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Invalid package price format.",
+            ThemeApplier.showMessageDialog(this, "Invalid package price format.",
                     "Invalid Selection", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Booking Failed: " + ex.getMessage(),
+            ThemeApplier.showMessageDialog(this, "Booking Failed: " + ex.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -171,7 +180,7 @@ public class PackagePanel extends JPanel implements ActionListener {
         try {
             return bookingService.getDestinationMatchedPackages();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error fetching packages: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Error fetching packages: " + ex.getMessage());
             return new ArrayList<>();
         }
     }

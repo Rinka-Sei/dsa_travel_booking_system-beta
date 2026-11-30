@@ -1,5 +1,8 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import model.Flight;
 import service.FlightCatalogService;
 
@@ -168,6 +171,12 @@ public class FlightPanel extends JPanel implements ActionListener {
         add(sp);
 
         loadFlightsBST();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**
@@ -193,7 +202,7 @@ public class FlightPanel extends JPanel implements ActionListener {
             String timeRegex = "^([01]\\d|2[0-3]):([0-5]\\d)$";
 
             if (!depTimeInput.matches(timeRegex) || !arrTimeInput.matches(timeRegex)) {
-                JOptionPane.showMessageDialog(this,
+                ThemeApplier.showMessageDialog(this,
                         "Invalid Time format! Both Departure and Arrival times must use 24-hour military time (HH:mm, e.g., 08:30 or 14:45).",
                         "Validation Error",
                         JOptionPane.ERROR_MESSAGE);
@@ -223,20 +232,20 @@ public class FlightPanel extends JPanel implements ActionListener {
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Flight added successfully!");
+                ThemeApplier.showMessageDialog(this, "Flight added successfully!");
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this,
+                ThemeApplier.showMessageDialog(this,
                         "Price must be a valid decimal number.",
                         "Invalid Input",
                         JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error adding flight: " + ex.getMessage(),
+                ThemeApplier.showMessageDialog(this, "Error adding flight: " + ex.getMessage(),
                         "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnUpdate) {
             int selectedRow = tblFlights.getSelectedRow();
             if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a flight from the table to update.");
+                ThemeApplier.showMessageDialog(this, "Please select a flight from the table to update.");
                 return;
             }
             String depTimeInput = txtDepTime.getText().trim();
@@ -244,7 +253,7 @@ public class FlightPanel extends JPanel implements ActionListener {
             String timeRegex = "^([01]\\d|2[0-3]):([0-5]\\d)$";
 
             if (!depTimeInput.matches(timeRegex) || !arrTimeInput.matches(timeRegex)) {
-                JOptionPane.showMessageDialog(this,
+                ThemeApplier.showMessageDialog(this,
                         "Invalid Time format! Both Departure and Arrival times must use 24-hour military time (HH:mm, e.g., 08:30 or 14:45).",
                         "Validation Error",
                         JOptionPane.ERROR_MESSAGE);
@@ -266,20 +275,20 @@ public class FlightPanel extends JPanel implements ActionListener {
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Flight updated successfully!");
+                ThemeApplier.showMessageDialog(this, "Flight updated successfully!");
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this,
+                ThemeApplier.showMessageDialog(this,
                         "Price must be a valid decimal number.",
                         "Invalid Input",
                         JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error updating flight: " + ex.getMessage(),
+                ThemeApplier.showMessageDialog(this, "Error updating flight: " + ex.getMessage(),
                         "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnDelete) {
             int selectedRow = tblFlights.getSelectedRow();
             if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a flight to remove.");
+                ThemeApplier.showMessageDialog(this, "Please select a flight to remove.");
                 return;
             }
             String flightId = tblFlights.getValueAt(selectedRow, 0).toString();
@@ -294,7 +303,7 @@ public class FlightPanel extends JPanel implements ActionListener {
                     + "Route: " + dep + " (" + depTime + ") -> " + arr + " (" + arrTime + ")\n"
                     + "Price: $" + price;
 
-            int opt = JOptionPane.showConfirmDialog(this, confirmMsg, "Confirm Flight Deletion", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            int opt = ThemeApplier.showConfirmDialog(this, confirmMsg, "Confirm Flight Deletion", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (opt != JOptionPane.YES_OPTION) {
                 return;
             }
@@ -305,9 +314,9 @@ public class FlightPanel extends JPanel implements ActionListener {
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Flight removed successfully.");
+                ThemeApplier.showMessageDialog(this, "Flight removed successfully.");
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error removing flight: " + ex.getMessage());
+                ThemeApplier.showMessageDialog(this, "Error removing flight: " + ex.getMessage());
             }
         } else if (e.getSource() == btnSortBST) {
             txtSearchFlight.setText("");
@@ -363,7 +372,7 @@ public class FlightPanel extends JPanel implements ActionListener {
                 });
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error loading flights: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Error loading flights: " + ex.getMessage());
             return;
         }
 
@@ -396,7 +405,7 @@ public class FlightPanel extends JPanel implements ActionListener {
                 });
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Search error: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Search error: " + ex.getMessage());
         }
 
         if (parentFrame != null) {

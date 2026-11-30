@@ -1,8 +1,13 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
+
 import javax.swing.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.net.URL;
 
 /**
  * Main dashboard container frame for the Travel Booking System.
@@ -24,6 +29,7 @@ public class MainFrame extends JFrame implements ActionListener {
     private PackagePanel packagePanel;
     private BookingPanel bookingPanel;
     private CustomerHistoryPanel customerHistoryPanel;
+    private SettingsPanel settingsPanel;
 
     /**
      * Constructs the MainFrame container for the authenticated user session.
@@ -41,7 +47,16 @@ public class MainFrame extends JFrame implements ActionListener {
         setLocationRelativeTo(null);
         setLayout(null);
 
+        URL iconUrl = getClass().getResource("/assets/app_icon.png");
+        if (iconUrl != null) {
+            this.setIconImage(new ImageIcon(iconUrl).getImage());
+        } else {
+            System.err.println("Warning: /assets/app_icon.png resource not found.");
+        }
+
         initDashboardComponents();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
     }
 
     /**
@@ -104,6 +119,8 @@ public class MainFrame extends JFrame implements ActionListener {
             countText = bookingPanel.getBookingCount() + " Bookings Recorded";
         } else if ("My Travel History".equals(tabTitle) && customerHistoryPanel != null) {
             countText = customerHistoryPanel.getHistoryCount() + " Past Bookings";
+        } else if ("Settings".equals(tabTitle)) {
+            countText = "Theme: " + ThemeManager.getInstance().getCurrentTheme().getName();
         } else {
             countText = "Ready";
         }
@@ -142,7 +159,13 @@ public class MainFrame extends JFrame implements ActionListener {
             tabbedPane.addTab("My Travel History", customerHistoryPanel);
         }
 
-        tabbedPane.addChangeListener(e -> updateStatusBar());
+        settingsPanel = new SettingsPanel(this);
+        tabbedPane.addTab("Settings", settingsPanel);
+
+        tabbedPane.addChangeListener(e -> {
+            updateStatusBar();
+            applyTheme(ThemeManager.getInstance().getCurrentTheme());
+        });
         add(tabbedPane);
 
         lblStatusBar = new JLabel("Connected to travel_booking_db | Initializing...");
@@ -150,6 +173,10 @@ public class MainFrame extends JFrame implements ActionListener {
         add(lblStatusBar);
 
         updateStatusBar();
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**

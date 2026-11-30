@@ -4,6 +4,20 @@ All notable changes, milestones, refactoring phases, and documentation updates f
 
 ---
 
+## [2026-11-30] - Manual Theming System, Settings Tab & App Icon
+
+### Added
+- **`gui/theme/` Package:** Added `Theme.java`, `ThemeCatalog.java` (9 predefined themes with `Default (No Style)` first), `ThemeManager.java` (singleton with `java.util.prefs.Preferences` persistence), `ThemeApplier.java`, and `ThemePreviewUtil.java`.
+- **`gui/SettingsPanel.java`:** Added a 7th (last) `Settings` tab in `MainFrame` with theme selector, live preview, `Apply Theme`, and `Reset to Default` actions.
+- **`src/main/resources/assets/app_icon.png`:** Added 64×64 placeholder application icon loaded by `LoginFrame` and `MainFrame` with graceful `System.err` fallback.
+
+### Changed
+- **`Main.java`:** Bootstrapped `ThemeManager.getInstance().initialize()` on the EDT before constructing `LoginFrame`.
+- **`LoginFrame.java`, `MainFrame.java`, and 5 Existing Panels:** Registered `ThemeManager` listeners and `applyTheme(Theme)` handlers without modifying `setLayout(null)` or `setBounds(...)`.
+- **`README.md`:** Added an `Assets` section documenting the placeholder `app_icon.png`.
+
+---
+
 ## [2026-11-30] - P1-P7 Architecture, DSA, Error Handling & Documentation Refactor
 
 ### Added

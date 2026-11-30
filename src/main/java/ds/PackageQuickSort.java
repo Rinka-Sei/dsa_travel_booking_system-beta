@@ -5,7 +5,7 @@ import model.PackageDeal;
 import java.util.List;
 
 /**
- * Hand-written QuickSort implementation for Item 9 package deals.
+ * QuickSort implementation for Item 9 package deals.
  *
  * <p>Average time complexity is O(n log n), worst-case time complexity is
  * O(n^2), and average recursion space is O(log n).</p>

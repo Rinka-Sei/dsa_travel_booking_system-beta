@@ -1,5 +1,8 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import model.User;
 import service.CustomerRegistryService;
 import service.PasswordUtil;
@@ -7,6 +10,7 @@ import service.PasswordUtil;
 import javax.swing.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.net.URL;
 
 /**
  * Login and registration view for authentication in the Travel Booking System.
@@ -35,8 +39,21 @@ public class LoginFrame extends JFrame implements ActionListener {
         setLocationRelativeTo(null);
         setLayout(null);
 
+        URL iconUrl = getClass().getResource("/assets/app_icon.png");
+        if (iconUrl != null) {
+            this.setIconImage(new ImageIcon(iconUrl).getImage());
+        } else {
+            System.err.println("Warning: /assets/app_icon.png resource not found.");
+        }
+
         loadUsersIntoHashTable();
         initUI();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**
@@ -46,7 +63,7 @@ public class LoginFrame extends JFrame implements ActionListener {
         try {
             customerService.loadUsersIntoCache();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Database Connection Error: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Database Connection Error: " + ex.getMessage());
         }
     }
 
@@ -113,7 +130,7 @@ public class LoginFrame extends JFrame implements ActionListener {
         });
         throttleTimer.start();
 
-        JOptionPane.showMessageDialog(this,
+        ThemeApplier.showMessageDialog(this,
                 "Too many failed login attempts (3). Login temporarily locked for 30 seconds.",
                 "Security Alert: Throttling Active",
                 JOptionPane.WARNING_MESSAGE);
@@ -141,7 +158,7 @@ public class LoginFrame extends JFrame implements ActionListener {
                 if (throttleTimer != null && throttleTimer.isRunning()) {
                     throttleTimer.stop();
                 }
-                JOptionPane.showMessageDialog(this, "Login Successful! Welcome " + u.getUsername());
+                ThemeApplier.showMessageDialog(this, "Login Successful! Welcome " + u.getUsername());
                 MainFrame mainFrame = new MainFrame(u.getUsername(), u.getRole());
                 mainFrame.setVisible(true);
                 this.dispose();
@@ -151,7 +168,7 @@ public class LoginFrame extends JFrame implements ActionListener {
                     triggerThrottleLockout();
                 } else {
                     int remaining = 3 - failedAttempts;
-                    JOptionPane.showMessageDialog(this,
+                    ThemeApplier.showMessageDialog(this,
                             "Invalid credentials! (" + remaining + " attempt" + (remaining > 1 ? "s" : "") + " remaining before lockout)",
                             "Login Failed",
                             JOptionPane.ERROR_MESSAGE);
@@ -163,14 +180,14 @@ public class LoginFrame extends JFrame implements ActionListener {
             String pass = new String(passChars).trim();
 
             if (user.isEmpty() || pass.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Fields cannot be empty.");
+                ThemeApplier.showMessageDialog(this, "Fields cannot be empty.");
                 return;
             }
 
             // Enforce registration password strength policy
             String policyError = PasswordUtil.validatePasswordStrength(user, pass);
             if (policyError != null) {
-                JOptionPane.showMessageDialog(this, policyError, "Password Strength Requirement", JOptionPane.WARNING_MESSAGE);
+                ThemeApplier.showMessageDialog(this, policyError, "Password Strength Requirement", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
@@ -179,9 +196,9 @@ public class LoginFrame extends JFrame implements ActionListener {
 
                 txtUsername.setText("");
                 txtPassword.setText("");
-                JOptionPane.showMessageDialog(this, "Customer Registered Successfully!");
+                ThemeApplier.showMessageDialog(this, "Customer Registered Successfully!");
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Registration failed or user exists: " + ex.getMessage());
+                ThemeApplier.showMessageDialog(this, "Registration failed or user exists: " + ex.getMessage());
             }
         }
     }
