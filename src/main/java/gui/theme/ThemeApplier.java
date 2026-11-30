@@ -15,6 +15,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.border.Border;
 import javax.swing.table.JTableHeader;
 import java.awt.Color;
 import java.awt.Component;
@@ -78,6 +79,7 @@ public final class ThemeApplier {
         }
         Theme t = (theme != null) ? theme : ThemeCatalog.DEFAULT;
         boolean isDefault = (t.getBackground() == null);
+        dialog.setBackground(isDefault ? null : t.getPanelBackground());
         dialog.getContentPane().setBackground(isDefault ? null : t.getPanelBackground());
         applyToChildren(dialog.getContentPane(), t, isDefault);
         dialog.repaint();
@@ -157,7 +159,7 @@ public final class ThemeApplier {
             comp.setForeground(isDefault ? null : t.getForeground());
             comp.setFont(isDefault ? null : t.getLabelFont());
             if (comp instanceof JComponent jc) {
-                jc.setBorder(isDefault ? null : BorderFactory.createLineBorder(t.getBorder(), 1));
+                applyPreservingDefaultBorder(jc, t, isDefault);
             }
         } else if (comp instanceof JComboBox<?> combo) {
             combo.setBackground(isDefault ? null : t.getButtonBackground());
@@ -177,14 +179,40 @@ public final class ThemeApplier {
         } else if (comp instanceof JScrollPane sp) {
             sp.setBackground(isDefault ? null : t.getPanelBackground());
             sp.getViewport().setBackground(isDefault ? null : t.getBackground());
-            sp.setBorder(isDefault ? null : BorderFactory.createLineBorder(t.getBorder(), 1));
+            applyPreservingDefaultBorder(sp, t, isDefault);
         } else if (comp instanceof JTabbedPane tabs) {
             tabs.setBackground(isDefault ? null : t.getPanelBackground());
             tabs.setForeground(isDefault ? null : t.getForeground());
             tabs.setFont(isDefault ? null : t.getButtonFont());
+            int selectedIndex = tabs.getSelectedIndex();
+            for (int i = 0; i < tabs.getTabCount(); i++) {
+                if (isDefault) {
+                    tabs.setBackgroundAt(i, null);
+                    tabs.setForegroundAt(i, null);
+                } else {
+                    tabs.setBackgroundAt(i, t.getButtonBackground());
+                    // Metal LAF paints the selected tab with a light highlight, so use dark text on it.
+                    tabs.setForegroundAt(i, (i == selectedIndex) ? new Color(15, 23, 42) : t.getForeground());
+                }
+            }
+        } else if (comp instanceof JOptionPane pane) {
+            pane.setBackground(isDefault ? null : t.getPanelBackground());
+            pane.setForeground(isDefault ? null : t.getForeground());
         } else if (comp instanceof JPanel p) {
             p.setBackground(isDefault ? null : t.getPanelBackground());
             p.setForeground(isDefault ? null : t.getForeground());
+        }
+    }
+
+    private static void applyPreservingDefaultBorder(JComponent jc, Theme t, boolean isDefault) {
+        if (!Boolean.TRUE.equals(jc.getClientProperty("tbs.default.border.saved"))) {
+            jc.putClientProperty("tbs.default.border", jc.getBorder());
+            jc.putClientProperty("tbs.default.border.saved", Boolean.TRUE);
+        }
+        if (isDefault) {
+            jc.setBorder((Border) jc.getClientProperty("tbs.default.border"));
+        } else {
+            jc.setBorder(BorderFactory.createLineBorder(t.getBorder(), 1));
         }
     }
 }

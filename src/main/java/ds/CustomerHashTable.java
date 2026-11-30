@@ -3,7 +3,7 @@ package ds;
 import model.User;
 
 /**
- * Hand-written separate-chaining hash table for customer records.
+ *  Separate-chaining hash table for customer records.
  *
  * <p>Average insertion, lookup, and removal are O(1); the worst case is
  * O(n) when all keys share one bucket. Storage is O(n).</p>

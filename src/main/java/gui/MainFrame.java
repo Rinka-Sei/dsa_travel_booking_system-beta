@@ -162,7 +162,10 @@ public class MainFrame extends JFrame implements ActionListener {
         settingsPanel = new SettingsPanel(this);
         tabbedPane.addTab("Settings", settingsPanel);
 
-        tabbedPane.addChangeListener(e -> updateStatusBar());
+        tabbedPane.addChangeListener(e -> {
+            updateStatusBar();
+            applyTheme(ThemeManager.getInstance().getCurrentTheme());
+        });
         add(tabbedPane);
 
         lblStatusBar = new JLabel("Connected to travel_booking_db | Initializing...");
