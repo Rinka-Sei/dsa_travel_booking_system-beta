@@ -1,5 +1,8 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import model.PackageDeal;
 import service.BookingManagementService;
 
@@ -84,6 +87,12 @@ public class PackagePanel extends JPanel implements ActionListener {
         add(sp);
 
         loadPackagesQuickSort("PRICE", priceAscending);
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**

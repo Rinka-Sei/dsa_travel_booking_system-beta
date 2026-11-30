@@ -1,5 +1,8 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import service.BookingManagementService;
 import service.ExportUtil;
 
@@ -66,6 +69,12 @@ public class CustomerHistoryPanel extends JPanel implements ActionListener {
         add(sp);
 
         loadHistory();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**

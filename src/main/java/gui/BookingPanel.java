@@ -1,5 +1,8 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import model.Booking;
 import service.BookingManagementService;
 import service.ExportUtil;
@@ -138,6 +141,12 @@ public class BookingPanel extends JPanel implements ActionListener {
         add(btnCancel);
 
         loadBookings();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**

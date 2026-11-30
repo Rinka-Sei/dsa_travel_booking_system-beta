@@ -1,5 +1,8 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import model.Flight;
 import service.FlightCatalogService;
 
@@ -168,6 +171,12 @@ public class FlightPanel extends JPanel implements ActionListener {
         add(sp);
 
         loadFlightsBST();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**

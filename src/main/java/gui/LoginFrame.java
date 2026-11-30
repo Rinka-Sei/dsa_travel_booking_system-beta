@@ -1,5 +1,8 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import model.User;
 import service.CustomerRegistryService;
 import service.PasswordUtil;
@@ -7,6 +10,7 @@ import service.PasswordUtil;
 import javax.swing.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.net.URL;
 
 /**
  * Login and registration view for authentication in the Travel Booking System.
@@ -35,8 +39,21 @@ public class LoginFrame extends JFrame implements ActionListener {
         setLocationRelativeTo(null);
         setLayout(null);
 
+        URL iconUrl = getClass().getResource("/assets/app_icon.png");
+        if (iconUrl != null) {
+            this.setIconImage(new ImageIcon(iconUrl).getImage());
+        } else {
+            System.err.println("Warning: /assets/app_icon.png resource not found.");
+        }
+
         loadUsersIntoHashTable();
         initUI();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**
