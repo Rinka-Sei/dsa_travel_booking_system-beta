@@ -4,13 +4,16 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.JTableHeader;
 import java.awt.Color;
@@ -63,6 +66,72 @@ public final class ThemeApplier {
         panel.repaint();
     }
 
+    /**
+     * Applies the given {@link Theme} to a {@link JDialog} and all nested components.
+     *
+     * @param dialog target dialog
+     * @param theme  theme to apply
+     */
+    public static void apply(JDialog dialog, Theme theme) {
+        if (dialog == null) {
+            return;
+        }
+        Theme t = (theme != null) ? theme : ThemeCatalog.DEFAULT;
+        boolean isDefault = (t.getBackground() == null);
+        dialog.getContentPane().setBackground(isDefault ? null : t.getPanelBackground());
+        applyToChildren(dialog.getContentPane(), t, isDefault);
+        dialog.repaint();
+    }
+
+    /**
+     * Displays a themed {@link JOptionPane} information message dialog using the active theme.
+     *
+     * @param parentComponent parent component for dialog positioning
+     * @param message         message to display
+     */
+    public static void showMessageDialog(Component parentComponent, Object message) {
+        showMessageDialog(parentComponent, message, "Message", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Displays a themed {@link JOptionPane} message dialog using the active theme.
+     *
+     * @param parentComponent parent component for dialog positioning
+     * @param message         message to display
+     * @param title           dialog window title
+     * @param messageType     {@link JOptionPane} message type constant
+     */
+    public static void showMessageDialog(Component parentComponent, Object message, String title, int messageType) {
+        JOptionPane pane = new JOptionPane(message, messageType);
+        JDialog dialog = pane.createDialog(parentComponent, title);
+        apply(dialog, ThemeManager.getInstance().getCurrentTheme());
+        dialog.setVisible(true);
+        dialog.dispose();
+    }
+
+    /**
+     * Displays a themed {@link JOptionPane} confirmation dialog using the active theme.
+     *
+     * @param parentComponent parent component for dialog positioning
+     * @param message         confirmation message to display
+     * @param title           dialog window title
+     * @param optionType      {@link JOptionPane} option type constant
+     * @param messageType     {@link JOptionPane} message type constant
+     * @return user-selected option integer, or {@link JOptionPane#CLOSED_OPTION}
+     */
+    public static int showConfirmDialog(Component parentComponent, Object message, String title, int optionType, int messageType) {
+        JOptionPane pane = new JOptionPane(message, messageType, optionType);
+        JDialog dialog = pane.createDialog(parentComponent, title);
+        apply(dialog, ThemeManager.getInstance().getCurrentTheme());
+        dialog.setVisible(true);
+        dialog.dispose();
+        Object selectedValue = pane.getValue();
+        if (selectedValue instanceof Integer val) {
+            return val;
+        }
+        return JOptionPane.CLOSED_OPTION;
+    }
+
     private static void applyToChildren(Container container, Theme t, boolean isDefault) {
         for (Component comp : container.getComponents()) {
             applyToComponent(comp, t, isDefault);
@@ -80,6 +149,9 @@ public final class ThemeApplier {
         } else if (comp instanceof JLabel lbl) {
             lbl.setForeground(isDefault ? null : t.getForeground());
             lbl.setFont(isDefault ? null : t.getLabelFont());
+        } else if (comp instanceof JTextArea textArea) {
+            textArea.setBackground(isDefault ? null : t.getBackground());
+            textArea.setForeground(isDefault ? null : t.getForeground());
         } else if (comp instanceof JPasswordField || comp instanceof JTextField) {
             comp.setBackground(isDefault ? null : t.getBackground());
             comp.setForeground(isDefault ? null : t.getForeground());

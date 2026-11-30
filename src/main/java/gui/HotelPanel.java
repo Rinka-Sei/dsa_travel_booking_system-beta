@@ -199,20 +199,20 @@ public class HotelPanel extends JPanel implements ActionListener {
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Hotel added successfully!");
+                ThemeApplier.showMessageDialog(this, "Hotel added successfully!");
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this,
+                ThemeApplier.showMessageDialog(this,
                         "Rating and price per night must be valid decimal numbers.",
                         "Invalid Input",
                         JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error adding hotel: " + ex.getMessage(),
+                ThemeApplier.showMessageDialog(this, "Error adding hotel: " + ex.getMessage(),
                         "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnUpdate) {
             int selectedRow = tblHotels.getSelectedRow();
             if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a hotel from the table to update.");
+                ThemeApplier.showMessageDialog(this, "Please select a hotel from the table to update.");
                 return;
             }
             try {
@@ -229,20 +229,20 @@ public class HotelPanel extends JPanel implements ActionListener {
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Hotel updated successfully!");
+                ThemeApplier.showMessageDialog(this, "Hotel updated successfully!");
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this,
+                ThemeApplier.showMessageDialog(this,
                         "Rating and price per night must be valid decimal numbers.",
                         "Invalid Input",
                         JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error updating hotel: " + ex.getMessage(),
+                ThemeApplier.showMessageDialog(this, "Error updating hotel: " + ex.getMessage(),
                         "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnDelete) {
             int selectedRow = tblHotels.getSelectedRow();
             if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a hotel to remove.");
+                ThemeApplier.showMessageDialog(this, "Please select a hotel to remove.");
                 return;
             }
             String hotelId = tblHotels.getValueAt(selectedRow, 0).toString();
@@ -258,7 +258,7 @@ public class HotelPanel extends JPanel implements ActionListener {
                     + "Rating: " + rating + " Stars\n"
                     + "Price/Night: $" + price;
 
-            int opt = JOptionPane.showConfirmDialog(this, confirmMsg, "Confirm Hotel Deletion", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            int opt = ThemeApplier.showConfirmDialog(this, confirmMsg, "Confirm Hotel Deletion", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (opt != JOptionPane.YES_OPTION) {
                 return;
             }
@@ -269,9 +269,9 @@ public class HotelPanel extends JPanel implements ActionListener {
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Hotel removed successfully.");
+                ThemeApplier.showMessageDialog(this, "Hotel removed successfully.");
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error removing hotel: " + ex.getMessage());
+                ThemeApplier.showMessageDialog(this, "Error removing hotel: " + ex.getMessage());
             }
         }
     }
@@ -287,7 +287,7 @@ public class HotelPanel extends JPanel implements ActionListener {
                 hotelModel.addRow(new Object[]{h.getHotelId(), h.getName(), h.getLocation(), h.getRating(), h.getPricePerNight()});
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error loading hotels: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Error loading hotels: " + ex.getMessage());
         }
 
         if (parentFrame != null) {
@@ -312,7 +312,7 @@ public class HotelPanel extends JPanel implements ActionListener {
                 hotelModel.addRow(new Object[]{h.getHotelId(), h.getName(), h.getLocation(), h.getRating(), h.getPricePerNight()});
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Search error: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Search error: " + ex.getMessage());
         }
 
         if (parentFrame != null) {

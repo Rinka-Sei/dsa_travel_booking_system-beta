@@ -118,7 +118,7 @@ public class SettingsPanel extends JPanel implements ActionListener {
             if (parentFrame != null) {
                 parentFrame.updateStatusBar();
             }
-            JOptionPane.showMessageDialog(this,
+            ThemeApplier.showMessageDialog(this,
                     "Theme applied: " + selected.getName(),
                     "Theme Updated",
                     JOptionPane.INFORMATION_MESSAGE);
@@ -129,7 +129,7 @@ public class SettingsPanel extends JPanel implements ActionListener {
             if (parentFrame != null) {
                 parentFrame.updateStatusBar();
             }
-            JOptionPane.showMessageDialog(this,
+            ThemeApplier.showMessageDialog(this,
                     "Theme reset to " + ThemeCatalog.DEFAULT.getName() + ".",
                     "Theme Reset",
                     JOptionPane.INFORMATION_MESSAGE);

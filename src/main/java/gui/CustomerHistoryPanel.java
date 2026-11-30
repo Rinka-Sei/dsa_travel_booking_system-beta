@@ -110,7 +110,7 @@ public class CustomerHistoryPanel extends JPanel implements ActionListener {
                 });
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error loading travel history: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Error loading travel history: " + ex.getMessage());
         }
 
         lblSummary.setText("Total Completed Bookings: " + totalTrips + " | Total Expenditure: $" + String.format("%.2f", totalExpenditure));
@@ -141,7 +141,7 @@ public class CustomerHistoryPanel extends JPanel implements ActionListener {
     private void showUnifiedItineraryInvoice() {
         int selectedRow = tblHistory.getSelectedRow();
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a booking from your history to view its details.",
+            ThemeApplier.showMessageDialog(this, "Please select a booking from your history to view its details.",
                     "Selection Required", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -197,11 +197,11 @@ public class CustomerHistoryPanel extends JPanel implements ActionListener {
             File targetFile = new File(outDir, "invoice_" + bookingId + ".md");
             try {
                 bookingService.exportInvoiceMarkdown(bookingId, targetFile);
-                JOptionPane.showMessageDialog(dialog,
+                ThemeApplier.showMessageDialog(dialog,
                         "Invoice exported successfully!\n\nFile: " + targetFile.getAbsolutePath(),
                         "Export Successful", JOptionPane.INFORMATION_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dialog,
+                ThemeApplier.showMessageDialog(dialog,
                         "Failed to export invoice: " + ex.getMessage(),
                         "Export Error", JOptionPane.ERROR_MESSAGE);
             }
@@ -211,17 +211,18 @@ public class CustomerHistoryPanel extends JPanel implements ActionListener {
             File targetFile = new File(outDir, "invoice_" + bookingId + ".csv");
             try {
                 bookingService.exportInvoiceCsv(bookingId, targetFile);
-                JOptionPane.showMessageDialog(dialog,
+                ThemeApplier.showMessageDialog(dialog,
                         "Invoice exported successfully!\n\nFile: " + targetFile.getAbsolutePath(),
                         "Export Successful", JOptionPane.INFORMATION_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dialog,
+                ThemeApplier.showMessageDialog(dialog,
                         "Failed to export invoice: " + ex.getMessage(),
                         "Export Error", JOptionPane.ERROR_MESSAGE);
             }
         });
         dlgOk.addActionListener(ev -> dialog.dispose());
 
+        ThemeApplier.apply(dialog, ThemeManager.getInstance().getCurrentTheme());
         dialog.setVisible(true);
     }
 }

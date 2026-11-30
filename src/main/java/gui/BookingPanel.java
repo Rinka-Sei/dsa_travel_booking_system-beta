@@ -192,7 +192,7 @@ public class BookingPanel extends JPanel implements ActionListener {
         String hId = txtBookHotelId.getText().trim();
 
         if (fId.isEmpty() && hId.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Please enter at least a Flight ID or Hotel ID.");
+            ThemeApplier.showMessageDialog(this, "Please enter at least a Flight ID or Hotel ID.");
             return;
         }
 
@@ -202,12 +202,12 @@ public class BookingPanel extends JPanel implements ActionListener {
             txtBookFlightId.setText("");
             txtBookHotelId.setText("");
 
-            JOptionPane.showMessageDialog(this, "Booking Successful!");
+            ThemeApplier.showMessageDialog(this, "Booking Successful!");
             loadBookings();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Booking Validation Warning", JOptionPane.WARNING_MESSAGE);
+            ThemeApplier.showMessageDialog(this, ex.getMessage(), "Booking Validation Warning", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Booking Failed: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Booking Failed: " + ex.getMessage());
         }
     }
 
@@ -230,7 +230,7 @@ public class BookingPanel extends JPanel implements ActionListener {
                 });
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error loading bookings: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Error loading bookings: " + ex.getMessage());
         }
 
         if (parent != null) {
@@ -262,7 +262,7 @@ public class BookingPanel extends JPanel implements ActionListener {
                 });
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Search error: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Search error: " + ex.getMessage());
         }
 
         if (parent != null) {
@@ -277,14 +277,14 @@ public class BookingPanel extends JPanel implements ActionListener {
     private void updateSelectedBooking() {
         int selectedRow = tblBookings.getSelectedRow();
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a booking to update.");
+            ThemeApplier.showMessageDialog(this, "Please select a booking to update.");
             return;
         }
 
         String flightId = txtBookFlightId.getText().trim();
         String hotelId = txtBookHotelId.getText().trim();
         if (flightId.isEmpty() && hotelId.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "A booking must contain a flight or hotel.");
+            ThemeApplier.showMessageDialog(this, "A booking must contain a flight or hotel.");
             return;
         }
 
@@ -292,15 +292,15 @@ public class BookingPanel extends JPanel implements ActionListener {
             int bookingId = Integer.parseInt(bookingModel.getValueAt(selectedRow, 0).toString());
             bookingService.updateBooking(bookingId, flightId, hotelId);
             loadBookings();
-            JOptionPane.showMessageDialog(this, "Booking updated successfully.");
+            ThemeApplier.showMessageDialog(this, "Booking updated successfully.");
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Invalid booking ID format.",
+            ThemeApplier.showMessageDialog(this, "Invalid booking ID format.",
                     "Invalid Selection", JOptionPane.WARNING_MESSAGE);
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(),
+            ThemeApplier.showMessageDialog(this, ex.getMessage(),
                     "Booking Validation Warning", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error updating booking: " + ex.getMessage(),
+            ThemeApplier.showMessageDialog(this, "Error updating booking: " + ex.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -318,7 +318,7 @@ public class BookingPanel extends JPanel implements ActionListener {
     private void showUnifiedItineraryInvoice() {
         int selectedRow = tblBookings.getSelectedRow();
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a booking from the table to view its details.");
+            ThemeApplier.showMessageDialog(this, "Please select a booking from the table to view its details.");
             return;
         }
 
@@ -358,11 +358,11 @@ public class BookingPanel extends JPanel implements ActionListener {
                 File targetFile = new File(outDir, "invoice_" + finalBookingId + ".md");
                 try {
                     bookingService.exportInvoiceMarkdown(finalBookingId, targetFile);
-                    JOptionPane.showMessageDialog(dialog,
+                    ThemeApplier.showMessageDialog(dialog,
                             "Invoice exported successfully!\n\nFile: " + targetFile.getAbsolutePath(),
                             "Export Successful", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(dialog,
+                    ThemeApplier.showMessageDialog(dialog,
                             "Failed to export invoice: " + ex.getMessage(),
                             "Export Error", JOptionPane.ERROR_MESSAGE);
                 }
@@ -372,24 +372,25 @@ public class BookingPanel extends JPanel implements ActionListener {
                 File targetFile = new File(outDir, "invoice_" + finalBookingId + ".csv");
                 try {
                     bookingService.exportInvoiceCsv(finalBookingId, targetFile);
-                    JOptionPane.showMessageDialog(dialog,
+                    ThemeApplier.showMessageDialog(dialog,
                             "Invoice exported successfully!\n\nFile: " + targetFile.getAbsolutePath(),
                             "Export Successful", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(dialog,
+                    ThemeApplier.showMessageDialog(dialog,
                             "Failed to export invoice: " + ex.getMessage(),
                             "Export Error", JOptionPane.ERROR_MESSAGE);
                 }
             });
             dlgOk.addActionListener(ev -> dialog.dispose());
 
+            ThemeApplier.apply(dialog, ThemeManager.getInstance().getCurrentTheme());
             dialog.setVisible(true);
 
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Invalid booking ID format.",
+            ThemeApplier.showMessageDialog(this, "Invalid booking ID format.",
                     "Invalid Selection", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error building itinerary: " + ex.getMessage(),
+            ThemeApplier.showMessageDialog(this, "Error building itinerary: " + ex.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -403,7 +404,7 @@ public class BookingPanel extends JPanel implements ActionListener {
      */
     private void generateSystemReport() {
         if (!"ADMIN".equals(parent.getCurrentRole())) {
-            JOptionPane.showMessageDialog(this, "Access denied. Only administrators may generate system reports.",
+            ThemeApplier.showMessageDialog(this, "Access denied. Only administrators may generate system reports.",
                     "Access Denied", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -445,11 +446,11 @@ public class BookingPanel extends JPanel implements ActionListener {
                     try (java.io.FileWriter fw = new java.io.FileWriter(targetFile)) {
                         fw.write(md);
                     }
-                    JOptionPane.showMessageDialog(dialog,
+                    ThemeApplier.showMessageDialog(dialog,
                             "Executive report exported successfully!\n\nFile: " + targetFile.getAbsolutePath(),
                             "Report Exported", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(dialog,
+                    ThemeApplier.showMessageDialog(dialog,
                             "Failed to export executive report: " + ex.getMessage(),
                             "Export Error", JOptionPane.ERROR_MESSAGE);
                 }
@@ -459,20 +460,21 @@ public class BookingPanel extends JPanel implements ActionListener {
                 File targetFile = new File(outDir, "executive_report.csv");
                 try {
                     bookingService.exportExecutiveReportCsv(targetFile);
-                    JOptionPane.showMessageDialog(dialog,
+                    ThemeApplier.showMessageDialog(dialog,
                             "Executive report exported successfully!\n\nFile: " + targetFile.getAbsolutePath(),
                             "Report Exported", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(dialog,
+                    ThemeApplier.showMessageDialog(dialog,
                             "Failed to export executive report: " + ex.getMessage(),
                             "Export Error", JOptionPane.ERROR_MESSAGE);
                 }
             });
             dlgOk.addActionListener(ev -> dialog.dispose());
 
+            ThemeApplier.apply(dialog, ThemeManager.getInstance().getCurrentTheme());
             dialog.setVisible(true);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error generating report: " + ex.getMessage());
+            ThemeApplier.showMessageDialog(this, "Error generating report: " + ex.getMessage());
         }
     }
     /**
@@ -481,7 +483,7 @@ public class BookingPanel extends JPanel implements ActionListener {
     private void cancelBooking() {
         int selectedRow = tblBookings.getSelectedRow();
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a booking to cancel.");
+            ThemeApplier.showMessageDialog(this, "Please select a booking to cancel.");
             return;
         }
 
@@ -498,14 +500,14 @@ public class BookingPanel extends JPanel implements ActionListener {
                 + "Hotel ID: " + (hId == null ? "None" : hId) + "\n"
                 + "Total Price: $" + total;
 
-        int choice = JOptionPane.showConfirmDialog(this, confirmMsg, "Confirm Booking Cancellation", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        int choice = ThemeApplier.showConfirmDialog(this, confirmMsg, "Confirm Booking Cancellation", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (choice == JOptionPane.YES_OPTION) {
             try {
                 bookingService.cancelBooking(bookingId);
-                JOptionPane.showMessageDialog(this, "Booking cancelled successfully.");
+                ThemeApplier.showMessageDialog(this, "Booking cancelled successfully.");
                 loadBookings();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error cancelling booking: " + ex.getMessage());
+                ThemeApplier.showMessageDialog(this, "Error cancelling booking: " + ex.getMessage());
             }
         }
     }
