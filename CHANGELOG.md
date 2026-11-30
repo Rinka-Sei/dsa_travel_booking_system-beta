@@ -4,6 +4,25 @@ All notable changes, milestones, and documentation updates for the repository ar
 
 ---
 
+## [2026-12-01] - Nightly Merge (src/main), Theming, Service Routing & DSA Refactor
+
+### Added
+- **Manual Theming System & Settings (`gui/theme/`, `gui/SettingsPanel.java`):** Added `Theme`, `ThemeCatalog`, `ThemeManager`, `ThemeApplier`, `ThemePreviewUtil`, and a `Settings` tab in `MainFrame` with live preview, `Apply Theme`, and `Reset to Default` actions.
+- **Application Icon (`src/main/resources/assets/app_icon.png`):** Added a 64×64 placeholder icon loaded by `LoginFrame` and `MainFrame` with fallback handling.
+- **Service & CRUD Architecture (`service/CrudService.java`, `service/ExportUtil.java`, `service/BookingManagementService.java`):** Added generic `CrudService<T, ID>`, shared `ExportUtil.getExportDirectory()`, and booking validation, update, search, destination-matched package, history, and itinerary helpers.
+- **DSA Enhancements (`ds/FlightBST.java`, `ds/CustomerHashTable.java`, `ds/PackageQuickSort.java`):** Added BST `search` and `delete` operations, hash table deletion support, and toggleable price/rating QuickSort sorting.
+
+### Changed
+- **Nightly-to-Beta Filtered Merge:** Merged `dsa_travel_booking_system-nightly` (`main`) into `beta` restricted to `src/main` changes, excluding `src/test`, non-beta docs/folders (`context`, `custom-jre`, `TravelBookingSystem`, `target`, extra docs), and preserving `beta`-specific root files.
+- **GUI Service-Layer Routing (`gui/`):** Routed `BookingPanel`, `CustomerHistoryPanel`, `FlightPanel`, `HotelPanel`, `LoginFrame`, and `PackagePanel` through service classes rather than direct SQL/connection calls, and consolidated export directory resolution via `ExportUtil`.
+- **Dashboard & Dialog UX (`MainFrame.java`, `LoginFrame.java`, `BookingPanel.java`, `CustomerHistoryPanel.java`):** Integrated theme initialization and listeners, login throttling, password policy/hashing support, status bar updates, unified detail views, and inline `.md`/`.csv` exports.
+
+### Fixed
+- **BST Persistence & Synchronization (`service/FlightCatalogService.java`):** Persisted the `ds.FlightBST` instance across calls and kept it synchronized on flight updates and deletions.
+- **Input Validation & Error Feedback (`gui/`):** Added `NumberFormatException` and `IllegalArgumentException` handling in form panels to surface clear `JOptionPane` messages.
+
+---
+
 ## [2026-11-06] - Merge from Nightly & Admin-Only Report Access
 
 ### Added

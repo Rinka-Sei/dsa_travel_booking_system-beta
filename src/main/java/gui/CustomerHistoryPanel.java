@@ -1,0 +1,228 @@
+package gui;
+
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
+import service.BookingManagementService;
+import service.ExportUtil;
+
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.Font;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.io.File;
+import java.util.List;
+
+/**
+ * Read-only panel view displaying all of the authenticated customer's bookings
+ * and cumulative travel expenditure summary.
+ * <p>
+ * <b>Nightly build update:</b> Itinerary and invoice views merged into one
+ * {@code View Details} action with inline .md/.csv export buttons inside the
+ * same dialog. Standalone export buttons moved off the toolbar to reduce clutter.
+ */
+public class CustomerHistoryPanel extends JPanel implements ActionListener {
+
+    private JLabel lblHeader;
+    private JLabel lblSummary;
+    private JButton btnRefresh;
+    private JButton btnViewDetails;
+    private JTable tblHistory;
+    private DefaultTableModel historyModel;
+    private MainFrame parent;
+    private final BookingManagementService bookingService = new BookingManagementService();
+
+    /**
+     * Constructs the CustomerHistoryPanel view.
+     *
+     * @param parent the parent {@link MainFrame} dashboard container
+     */
+    public CustomerHistoryPanel(MainFrame parent) {
+        this.parent = parent;
+        setLayout(null);
+        setBounds(0, 0, 1005, 595);
+
+        lblHeader = new JLabel("Travel Booking History for: " + parent.getCurrentUser());
+        lblHeader.setFont(lblHeader.getFont().deriveFont(Font.BOLD, 13f));
+        lblHeader.setBounds(10, 12, 320, 25);
+        add(lblHeader);
+
+        lblSummary = new JLabel("Total Completed Bookings: 0 | Total Expenditure: $0.00");
+        lblSummary.setBounds(330, 12, 350, 25);
+        add(lblSummary);
+
+        btnRefresh = new JButton("Refresh");
+        btnRefresh.setBounds(685, 12, 90, 26);
+        btnRefresh.addActionListener(this);
+        add(btnRefresh);
+
+        btnViewDetails = new JButton("View Details");
+        btnViewDetails.setBounds(785, 12, 145, 26);
+        btnViewDetails.addActionListener(this);
+        add(btnViewDetails);
+
+        historyModel = new DefaultTableModel(new String[]{"Booking ID", "Flight ID", "Flight Route", "Hotel ID", "Hotel Name", "Total Paid"}, 0);
+        tblHistory = new JTable(historyModel);
+        JScrollPane sp = new JScrollPane(tblHistory);
+        sp.setBounds(10, 48, 985, 535);
+        add(sp);
+
+        loadHistory();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
+    }
+
+    /**
+     * Returns the count of historical bookings currently displayed.
+     *
+     * @return past booking count
+     */
+    public int getHistoryCount() {
+        return historyModel != null ? historyModel.getRowCount() : 0;
+    }
+
+    /**
+     * Loads the authenticated customer's booking records from the database and computes total expenditure.
+     */
+    public void loadHistory() {
+        historyModel.setRowCount(0);
+        int totalTrips = 0;
+        double totalExpenditure = 0.0;
+
+        try {
+            List<Object[]> rows = bookingService.getCustomerHistory(parent.getCurrentUser());
+            for (Object[] row : rows) {
+                totalTrips++;
+                double totalPrice = ((Number) row[5]).doubleValue();
+                totalExpenditure += totalPrice;
+                historyModel.addRow(new Object[]{
+                        row[0],
+                        row[1],
+                        row[2],
+                        row[3],
+                        row[4],
+                        String.format("$%.2f", totalPrice)
+                });
+            }
+        } catch (Exception ex) {
+            ThemeApplier.showMessageDialog(this, "Error loading travel history: " + ex.getMessage());
+        }
+
+        lblSummary.setText("Total Completed Bookings: " + totalTrips + " | Total Expenditure: $" + String.format("%.2f", totalExpenditure));
+
+        if (parent != null) {
+            parent.updateStatusBar();
+        }
+    }
+
+    /**
+     * Handles refresh and details dialog interactions.
+     *
+     * @param e ActionEvent triggered
+     */
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        if (e.getSource() == btnRefresh) {
+            loadHistory();
+        } else if (e.getSource() == btnViewDetails) {
+            showUnifiedItineraryInvoice();
+        }
+    }
+
+    /**
+     * Unified action: displays both itinerary and invoice for the selected history row
+     * inside a single modal dialog that embeds .md/.csv export buttons.
+     */
+    private void showUnifiedItineraryInvoice() {
+        int selectedRow = tblHistory.getSelectedRow();
+        if (selectedRow == -1) {
+            ThemeApplier.showMessageDialog(this, "Please select a booking from your history to view its details.",
+                    "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int bookingId = Integer.parseInt(historyModel.getValueAt(selectedRow, 0).toString());
+        Object fId = historyModel.getValueAt(selectedRow, 1);
+        Object fRoute = historyModel.getValueAt(selectedRow, 2);
+        Object hId = historyModel.getValueAt(selectedRow, 3);
+        Object hName = historyModel.getValueAt(selectedRow, 4);
+        Object paid = historyModel.getValueAt(selectedRow, 5);
+
+        StringBuilder content = new StringBuilder();
+        content.append("=== TRAVEL ITINERARY & INVOICE ===\n");
+        content.append("Booking ID: ").append(bookingId).append("\n");
+        content.append("Customer: ").append(parent.getCurrentUser()).append("\n\n");
+        content.append("[FLIGHT DETAILS]\n");
+        content.append("Flight ID: ").append(fId).append("\n");
+        content.append("Route: ").append(fRoute).append("\n\n");
+        content.append("[HOTEL DETAILS]\n");
+        content.append("Hotel ID: ").append(hId).append("\n");
+        content.append("Hotel Name: ").append(hName).append("\n\n");
+        content.append("------------------------------------\n");
+        content.append("TOTAL PAID: ").append(paid).append("\n");
+        content.append("====================================");
+
+        JDialog dialog = new JDialog((java.awt.Frame) SwingUtilities.getWindowAncestor(this),
+                "Itinerary & Invoice", true);
+        dialog.setLayout(null);
+        dialog.setSize(640, 460);
+        dialog.setLocationRelativeTo(this);
+
+        JTextArea area = new JTextArea(content.toString());
+        area.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        area.setEditable(false);
+        JScrollPane scroll = new JScrollPane(area);
+        scroll.setBounds(10, 10, 610, 350);
+        dialog.add(scroll);
+
+        JButton dlgExportMd = new JButton("Export (.md)");
+        dlgExportMd.setBounds(10, 375, 145, 30);
+        dialog.add(dlgExportMd);
+
+        JButton dlgExportCsv = new JButton("Export (.csv)");
+        dlgExportCsv.setBounds(165, 375, 145, 30);
+        dialog.add(dlgExportCsv);
+
+        JButton dlgOk = new JButton("OK");
+        dlgOk.setBounds(520, 375, 100, 30);
+        dialog.add(dlgOk);
+
+        dlgExportMd.addActionListener(ev -> {
+            File outDir = ExportUtil.getExportDirectory();
+            File targetFile = new File(outDir, "invoice_" + bookingId + ".md");
+            try {
+                bookingService.exportInvoiceMarkdown(bookingId, targetFile);
+                ThemeApplier.showMessageDialog(dialog,
+                        "Invoice exported successfully!\n\nFile: " + targetFile.getAbsolutePath(),
+                        "Export Successful", JOptionPane.INFORMATION_MESSAGE);
+            } catch (Exception ex) {
+                ThemeApplier.showMessageDialog(dialog,
+                        "Failed to export invoice: " + ex.getMessage(),
+                        "Export Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+        dlgExportCsv.addActionListener(ev -> {
+            File outDir = ExportUtil.getExportDirectory();
+            File targetFile = new File(outDir, "invoice_" + bookingId + ".csv");
+            try {
+                bookingService.exportInvoiceCsv(bookingId, targetFile);
+                ThemeApplier.showMessageDialog(dialog,
+                        "Invoice exported successfully!\n\nFile: " + targetFile.getAbsolutePath(),
+                        "Export Successful", JOptionPane.INFORMATION_MESSAGE);
+            } catch (Exception ex) {
+                ThemeApplier.showMessageDialog(dialog,
+                        "Failed to export invoice: " + ex.getMessage(),
+                        "Export Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+        dlgOk.addActionListener(ev -> dialog.dispose());
+
+        ThemeApplier.apply(dialog, ThemeManager.getInstance().getCurrentTheme());
+        dialog.setVisible(true);
+    }
+}

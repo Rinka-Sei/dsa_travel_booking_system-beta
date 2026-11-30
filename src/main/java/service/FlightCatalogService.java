@@ -12,12 +12,58 @@ import java.util.List;
  * Service layer coordinating Flight operations between MySQL database and the {@code ds.FlightBST} data structure.
  * Mirrors the {@code MovieCatalog} service architecture from the starter project blueprint.
  */
-public class FlightCatalogService {
+public class FlightCatalogService implements CrudService<Flight, String> {
+
+    private final Object flightBst;
+    private final Method insertMethod;
+    private final Method getSortedFlightsMethod;
+    private final Method searchMethod;
+    private final Method deleteMethod;
 
     /**
-     * Constructs a FlightCatalogService and initializes its backing BST.
+     * Constructs a FlightCatalogService and initializes its backing BST via reflection.
      */
     public FlightCatalogService() {
+        Object bst = null;
+        Method insert = null;
+        Method sorted = null;
+        Method search = null;
+        Method delete = null;
+        try {
+            Class<?> bstClass = Class.forName("ds.FlightBST");
+            bst = bstClass.getDeclaredConstructor().newInstance();
+            insert = bstClass.getMethod("insert", Flight.class);
+            sorted = bstClass.getMethod("getSortedFlights");
+            search = bstClass.getMethod("search", String.class);
+            delete = bstClass.getMethod("delete", String.class);
+        } catch (ReflectiveOperationException ignored) {
+            // JDBC remains the source of truth when the optional DSA is unavailable.
+        }
+        this.flightBst = bst;
+        this.insertMethod = insert;
+        this.getSortedFlightsMethod = sorted;
+        this.searchMethod = search;
+        this.deleteMethod = delete;
+    }
+
+    @Override
+    public void create(Flight entity) throws SQLException {
+        addFlight(entity);
+    }
+
+    @Override
+    public void update(Flight entity) throws SQLException {
+        updateFlight(entity);
+    }
+
+    @Override
+    public void delete(String id) throws SQLException {
+        deleteFlight(id);
+    }
+
+    @Override
+    public List<Flight> search(String query) throws SQLException {
+        return searchFlights(query);
     }
 
     /**
@@ -65,6 +111,8 @@ public class FlightCatalogService {
             ps.setString(6, flight.getFlightId());
             ps.executeUpdate();
         }
+        deleteFromFlightBst(flight.getFlightId());
+        insertIntoFlightBst(flight);
     }
 
     /**
@@ -80,6 +128,7 @@ public class FlightCatalogService {
             ps.setString(1, flightId);
             ps.executeUpdate();
         }
+        deleteFromFlightBst(flightId);
     }
 
     /**
@@ -163,15 +212,73 @@ public class FlightCatalogService {
         return list;
     }
 
-    private void insertIntoFlightBst(Flight flight) {
-        Object bst = createFlightBst();
-        if (bst == null) {
+    /**
+     * Inserts a flight into the service's persistent reflected {@code ds.FlightBST} instance.
+     *
+     * @param flight the flight to insert
+     */
+    public void insertIntoFlightBst(Flight flight) {
+        if (flight == null || flightBst == null || insertMethod == null) {
             return;
         }
         try {
-            method(bst, "insert", Flight.class).invoke(bst, flight);
-        } catch (ReflectiveOperationException | IllegalStateException ignored) {
+            insertMethod.invoke(flightBst, flight);
+        } catch (ReflectiveOperationException ignored) {
             // JDBC remains the source of truth when the optional DSA is unavailable.
+        }
+    }
+
+    /**
+     * Returns all flights currently stored in the persistent reflected {@code ds.FlightBST}
+     * in chronological departure-time order.
+     *
+     * @return sorted list of cached flights, or an empty list if reflection is unavailable
+     */
+    @SuppressWarnings("unchecked")
+    public List<Flight> getCachedSortedFlights() {
+        if (flightBst == null || getSortedFlightsMethod == null) {
+            return new ArrayList<>();
+        }
+        try {
+            List<Flight> sorted = (List<Flight>) getSortedFlightsMethod.invoke(flightBst);
+            return sorted != null ? sorted : new ArrayList<>();
+        } catch (ReflectiveOperationException ignored) {
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Searches the persistent reflected {@code ds.FlightBST} for a flight by ID.
+     *
+     * @param flightId flight identifier
+     * @return matching {@link Flight}, or {@code null} if not found or reflection is unavailable
+     */
+    public Flight searchFlightInBst(String flightId) {
+        if (flightId == null || flightBst == null || searchMethod == null) {
+            return null;
+        }
+        try {
+            return (Flight) searchMethod.invoke(flightBst, flightId);
+        } catch (ReflectiveOperationException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Removes a flight by ID from the persistent reflected {@code ds.FlightBST}.
+     *
+     * @param flightId flight identifier
+     * @return {@code true} if removed, {@code false} otherwise
+     */
+    public boolean deleteFromFlightBst(String flightId) {
+        if (flightId == null || flightBst == null || deleteMethod == null) {
+            return false;
+        }
+        try {
+            Object result = deleteMethod.invoke(flightBst, flightId);
+            return Boolean.TRUE.equals(result);
+        } catch (ReflectiveOperationException ignored) {
+            return false;
         }
     }
 

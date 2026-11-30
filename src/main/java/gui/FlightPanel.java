@@ -1,7 +1,10 @@
 package gui;
 
-import database.DBConnection;
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
 import model.Flight;
+import service.FlightCatalogService;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -10,13 +13,12 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.lang.reflect.Method;
-import java.sql.*;
 import java.util.List;
 
 /**
  * Panel view for managing and searching flights.
  * Provides role-based administrative controls (Add/Remove Flight) with paired departure and arrival location/time inputs,
- * strict HH:mm 24-hour military time regex validation, and BST-sorted departure time rendering.
+ * strict HH:mm 24-hour military time regex validation, Enter-key submission triggers, deletion confirmation, and BST-sorted departure time rendering.
  */
 public class FlightPanel extends JPanel implements ActionListener {
 
@@ -34,6 +36,7 @@ public class FlightPanel extends JPanel implements ActionListener {
     private JTable tblFlights;
     private DefaultTableModel flightModel;
     private MainFrame parentFrame;
+    private final FlightCatalogService flightService = new FlightCatalogService();
 
     /**
      * Constructs the FlightPanel view and initializes its layout and components.
@@ -43,86 +46,102 @@ public class FlightPanel extends JPanel implements ActionListener {
     public FlightPanel(MainFrame parent) {
         this.parentFrame = parent;
         setLayout(null);
-        setBounds(0, 0, 900, 580);
+        setBounds(0, 0, 1005, 595);
 
         boolean isAdmin = "ADMIN".equals(parent.getCurrentRole());
 
         if (isAdmin) {
             JLabel lblId = new JLabel("ID:");
-            lblId.setBounds(10, 10, 25, 25);
+            lblId.setBounds(10, 12, 25, 25);
             add(lblId);
 
             txtFlightId = new JTextField();
-            txtFlightId.setBounds(35, 10, 60, 25);
+            txtFlightId.setBounds(38, 12, 60, 25);
             add(txtFlightId);
 
             JLabel lblDep = new JLabel("Departure:");
-            lblDep.setBounds(100, 10, 70, 25);
+            lblDep.setBounds(105, 12, 70, 25);
             add(lblDep);
 
             txtDep = new JTextField();
-            txtDep.setBounds(170, 10, 85, 25);
+            txtDep.setBounds(178, 12, 90, 25);
             add(txtDep);
 
             JLabel lblDepTime = new JLabel("Dep Time:");
-            lblDepTime.setBounds(260, 10, 65, 25);
+            lblDepTime.setBounds(275, 12, 65, 25);
             add(lblDepTime);
 
             txtDepTime = new JTextField();
-            txtDepTime.setBounds(325, 10, 55, 25);
+            txtDepTime.setBounds(343, 12, 60, 25);
             add(txtDepTime);
 
             JLabel lblArr = new JLabel("Arrival:");
-            lblArr.setBounds(385, 10, 50, 25);
+            lblArr.setBounds(410, 12, 50, 25);
             add(lblArr);
 
             txtArr = new JTextField();
-            txtArr.setBounds(435, 10, 85, 25);
+            txtArr.setBounds(463, 12, 90, 25);
             add(txtArr);
 
             JLabel lblArrTime = new JLabel("Arr Time:");
-            lblArrTime.setBounds(525, 10, 60, 25);
+            lblArrTime.setBounds(560, 12, 60, 25);
             add(lblArrTime);
 
             txtArrTime = new JTextField();
-            txtArrTime.setBounds(585, 10, 55, 25);
+            txtArrTime.setBounds(623, 12, 60, 25);
             add(txtArrTime);
 
             JLabel lblPrice = new JLabel("Price:");
-            lblPrice.setBounds(645, 10, 40, 25);
+            lblPrice.setBounds(690, 12, 40, 25);
             add(lblPrice);
 
             txtFlightPrice = new JTextField();
-            txtFlightPrice.setBounds(685, 10, 80, 25);
+            txtFlightPrice.setBounds(733, 12, 70, 25);
             add(txtFlightPrice);
 
             btnAdd = new JButton("Add Flight");
-            btnAdd.setBounds(10, 45, 110, 25);
+            btnAdd.setBounds(10, 48, 110, 26);
             btnAdd.addActionListener(this);
             add(btnAdd);
 
             btnUpdate = new JButton("Update Selected");
-            btnUpdate.setBounds(125, 45, 135, 25);
+            btnUpdate.setBounds(128, 48, 130, 26);
             btnUpdate.addActionListener(this);
             add(btnUpdate);
 
             btnDelete = new JButton("Remove Selected");
-            btnDelete.setBounds(265, 45, 140, 25);
+            btnDelete.setBounds(266, 48, 135, 26);
             btnDelete.addActionListener(this);
             add(btnDelete);
+
+            // Enter-key trigger for quick addition from any form field
+            KeyAdapter enterSubmitAdapter = new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent e) {
+                    if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                        btnAdd.doClick();
+                    }
+                }
+            };
+            txtFlightId.addKeyListener(enterSubmitAdapter);
+            txtDep.addKeyListener(enterSubmitAdapter);
+            txtDepTime.addKeyListener(enterSubmitAdapter);
+            txtArr.addKeyListener(enterSubmitAdapter);
+            txtArrTime.addKeyListener(enterSubmitAdapter);
+            txtFlightPrice.addKeyListener(enterSubmitAdapter);
         }
 
         btnSortBST = new JButton("Reset & Sort (BST)");
-        btnSortBST.setBounds(isAdmin ? 720 : 310, isAdmin ? 45 : 10, 155, 25);
+        btnSortBST.setBounds(isAdmin ? 820 : 340, 12, 165, 26);
         btnSortBST.addActionListener(this);
         add(btnSortBST);
 
         JLabel lblSearch = new JLabel("Search Destination:");
-        lblSearch.setBounds(10, isAdmin ? 80 : 10, 130, 25);
+        lblSearch.setBounds(isAdmin ? 420 : 10, isAdmin ? 48 : 12, 130, 25);
         add(lblSearch);
 
         txtSearchFlight = new JTextField();
-        txtSearchFlight.setBounds(140, isAdmin ? 80 : 10, 150, 25);
+        txtSearchFlight.setBounds(isAdmin ? 555 : 145, isAdmin ? 48 : 12, 160, 25);
         add(txtSearchFlight);
 
         txtSearchFlight.addKeyListener(new KeyAdapter() {
@@ -148,10 +167,25 @@ public class FlightPanel extends JPanel implements ActionListener {
             });
         }
         JScrollPane sp = new JScrollPane(tblFlights);
-        sp.setBounds(10, isAdmin ? 115 : 45, 875, isAdmin ? 430 : 500);
+        sp.setBounds(10, isAdmin ? 85 : 48, 985, isAdmin ? 495 : 535);
         add(sp);
 
         loadFlightsBST();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
+    }
+
+    /**
+     * Gets the number of flights currently loaded in the table model.
+     *
+     * @return current flight count
+     */
+    public int getFlightCount() {
+        return flightModel != null ? flightModel.getRowCount() : 0;
     }
 
     /**
@@ -168,23 +202,25 @@ public class FlightPanel extends JPanel implements ActionListener {
             String timeRegex = "^([01]\\d|2[0-3]):([0-5]\\d)$";
 
             if (!depTimeInput.matches(timeRegex) || !arrTimeInput.matches(timeRegex)) {
-                JOptionPane.showMessageDialog(this,
+                ThemeApplier.showMessageDialog(this,
                         "Invalid Time format! Both Departure and Arrival times must use 24-hour military time (HH:mm, e.g., 08:30 or 14:45).",
                         "Validation Error",
                         JOptionPane.ERROR_MESSAGE);
                 return;
             }
 
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("INSERT INTO flights(flight_id, departure, departure_time, arrival, arrival_time, price) VALUES(?, ?, ?, ?, ?, ?)")) {
-                ps.setString(1, txtFlightId.getText().trim());
-                ps.setString(2, txtDep.getText().trim());
-                ps.setString(3, depTimeInput);
-                ps.setString(4, txtArr.getText().trim());
-                ps.setString(5, arrTimeInput);
-                ps.setDouble(6, Double.parseDouble(txtFlightPrice.getText().trim()));
-                ps.executeUpdate();
-                
+            try {
+                Flight flight = new Flight(
+                        txtFlightId.getText().trim(),
+                        txtDep.getText().trim(),
+                        depTimeInput,
+                        txtArr.getText().trim(),
+                        arrTimeInput,
+                        Double.parseDouble(txtFlightPrice.getText().trim())
+                );
+                flightService.addFlight(flight);
+
+                // Clear all input textfields after adding
                 txtFlightId.setText("");
                 txtDep.setText("");
                 txtDepTime.setText("");
@@ -196,14 +232,20 @@ public class FlightPanel extends JPanel implements ActionListener {
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Flight added successfully!");
+                ThemeApplier.showMessageDialog(this, "Flight added successfully!");
+            } catch (NumberFormatException ex) {
+                ThemeApplier.showMessageDialog(this,
+                        "Price must be a valid decimal number.",
+                        "Invalid Input",
+                        JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+                ThemeApplier.showMessageDialog(this, "Error adding flight: " + ex.getMessage(),
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnUpdate) {
             int selectedRow = tblFlights.getSelectedRow();
             if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a flight from the table to update.");
+                ThemeApplier.showMessageDialog(this, "Please select a flight from the table to update.");
                 return;
             }
             String depTimeInput = txtDepTime.getText().trim();
@@ -211,49 +253,70 @@ public class FlightPanel extends JPanel implements ActionListener {
             String timeRegex = "^([01]\\d|2[0-3]):([0-5]\\d)$";
 
             if (!depTimeInput.matches(timeRegex) || !arrTimeInput.matches(timeRegex)) {
-                JOptionPane.showMessageDialog(this,
+                ThemeApplier.showMessageDialog(this,
                         "Invalid Time format! Both Departure and Arrival times must use 24-hour military time (HH:mm, e.g., 08:30 or 14:45).",
                         "Validation Error",
                         JOptionPane.ERROR_MESSAGE);
                 return;
             }
 
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("UPDATE flights SET departure = ?, departure_time = ?, arrival = ?, arrival_time = ?, price = ? WHERE flight_id = ?")) {
-                ps.setString(1, txtDep.getText().trim());
-                ps.setString(2, depTimeInput);
-                ps.setString(3, txtArr.getText().trim());
-                ps.setString(4, arrTimeInput);
-                ps.setDouble(5, Double.parseDouble(txtFlightPrice.getText().trim()));
-                ps.setString(6, txtFlightId.getText().trim());
-                ps.executeUpdate();
+            try {
+                Flight flight = new Flight(
+                        txtFlightId.getText().trim(),
+                        txtDep.getText().trim(),
+                        depTimeInput,
+                        txtArr.getText().trim(),
+                        arrTimeInput,
+                        Double.parseDouble(txtFlightPrice.getText().trim())
+                );
+                flightService.updateFlight(flight);
 
                 loadFlightsBST();
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Flight updated successfully!");
+                ThemeApplier.showMessageDialog(this, "Flight updated successfully!");
+            } catch (NumberFormatException ex) {
+                ThemeApplier.showMessageDialog(this,
+                        "Price must be a valid decimal number.",
+                        "Invalid Input",
+                        JOptionPane.WARNING_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error updating flight: " + ex.getMessage());
+                ThemeApplier.showMessageDialog(this, "Error updating flight: " + ex.getMessage(),
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
             }
         } else if (e.getSource() == btnDelete) {
             int selectedRow = tblFlights.getSelectedRow();
             if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a flight to remove.");
+                ThemeApplier.showMessageDialog(this, "Please select a flight to remove.");
                 return;
             }
             String flightId = tblFlights.getValueAt(selectedRow, 0).toString();
-            try (Connection conn = DBConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement("DELETE FROM flights WHERE flight_id = ?")) {
-                ps.setString(1, flightId);
-                ps.executeUpdate();
+            String dep = tblFlights.getValueAt(selectedRow, 1).toString();
+            String depTime = tblFlights.getValueAt(selectedRow, 2).toString();
+            String arr = tblFlights.getValueAt(selectedRow, 3).toString();
+            String arrTime = tblFlights.getValueAt(selectedRow, 4).toString();
+            String price = tblFlights.getValueAt(selectedRow, 5).toString();
+
+            String confirmMsg = "Are you sure you want to permanently delete this flight?\n\n"
+                    + "Flight ID: " + flightId + "\n"
+                    + "Route: " + dep + " (" + depTime + ") -> " + arr + " (" + arrTime + ")\n"
+                    + "Price: $" + price;
+
+            int opt = ThemeApplier.showConfirmDialog(this, confirmMsg, "Confirm Flight Deletion", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (opt != JOptionPane.YES_OPTION) {
+                return;
+            }
+
+            try {
+                flightService.deleteFlight(flightId);
                 loadFlightsBST();
                 if (parentFrame != null) {
                     parentFrame.refreshPackagePanel();
                 }
-                JOptionPane.showMessageDialog(this, "Flight removed successfully.");
-            } catch (SQLException ex) {
-                JOptionPane.showMessageDialog(this, "Error removing flight: " + ex.getMessage());
+                ThemeApplier.showMessageDialog(this, "Flight removed successfully.");
+            } catch (Exception ex) {
+                ThemeApplier.showMessageDialog(this, "Error removing flight: " + ex.getMessage());
             }
         } else if (e.getSource() == btnSortBST) {
             txtSearchFlight.setText("");
@@ -296,35 +359,25 @@ public class FlightPanel extends JPanel implements ActionListener {
      */
     public void loadFlightsBST() {
         flightModel.setRowCount(0);
-        java.util.List<Flight> rawFlights = new java.util.ArrayList<>();
-        try (Connection conn = DBConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery("SELECT * FROM flights")) {
-            while (rs.next()) {
-                rawFlights.add(new Flight(
-                        rs.getString("flight_id"),
-                        rs.getString("departure"),
-                        rs.getString("departure_time"),
-                        rs.getString("arrival"),
-                        rs.getString("arrival_time"),
-                        rs.getDouble("price")
-                ));
+        try {
+            List<Flight> displayFlights = flightService.getSortedFlightsBST();
+            for (Flight f : displayFlights) {
+                flightModel.addRow(new Object[]{
+                        f.getFlightId(),
+                        f.getDeparture(),
+                        f.getDepartureTime(),
+                        f.getArrival(),
+                        f.getArrivalTime(),
+                        f.getPrice()
+                });
             }
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Error loading flights: " + ex.getMessage());
+        } catch (Exception ex) {
+            ThemeApplier.showMessageDialog(this, "Error loading flights: " + ex.getMessage());
             return;
         }
 
-        List<Flight> displayFlights = sortFlightsWithReflection(rawFlights);
-        for (Flight f : displayFlights) {
-            flightModel.addRow(new Object[]{
-                    f.getFlightId(),
-                    f.getDeparture(),
-                    f.getDepartureTime(),
-                    f.getArrival(),
-                    f.getArrivalTime(),
-                    f.getPrice()
-            });
+        if (parentFrame != null) {
+            parentFrame.updateStatusBar();
         }
     }
 
@@ -334,26 +387,29 @@ public class FlightPanel extends JPanel implements ActionListener {
      * @param query the search substring
      */
     private void filterFlights(String query) {
+        if (query == null || query.isBlank()) {
+            loadFlightsBST();
+            return;
+        }
         flightModel.setRowCount(0);
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT * FROM flights WHERE LOWER(departure) LIKE ? OR LOWER(arrival) LIKE ?")) {
-            String searchPattern = "%" + query.toLowerCase() + "%";
-            ps.setString(1, searchPattern);
-            ps.setString(2, searchPattern);
-
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
+        try {
+            List<Flight> flights = flightService.searchFlights(query);
+            for (Flight f : flights) {
                 flightModel.addRow(new Object[]{
-                        rs.getString("flight_id"),
-                        rs.getString("departure"),
-                        rs.getString("departure_time"),
-                        rs.getString("arrival"),
-                        rs.getString("arrival_time"),
-                        rs.getDouble("price")
+                        f.getFlightId(),
+                        f.getDeparture(),
+                        f.getDepartureTime(),
+                        f.getArrival(),
+                        f.getArrivalTime(),
+                        f.getPrice()
                 });
             }
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Search error: " + ex.getMessage());
+        } catch (Exception ex) {
+            ThemeApplier.showMessageDialog(this, "Search error: " + ex.getMessage());
+        }
+
+        if (parentFrame != null) {
+            parentFrame.updateStatusBar();
         }
     }
 }

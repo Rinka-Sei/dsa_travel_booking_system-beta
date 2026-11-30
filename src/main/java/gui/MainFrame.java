@@ -1,12 +1,18 @@
 package gui;
 
+import gui.theme.Theme;
+import gui.theme.ThemeApplier;
+import gui.theme.ThemeManager;
+
 import javax.swing.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.net.URL;
 
 /**
  * Main dashboard container frame for the Travel Booking System.
- * Hosts tabbed views for Flights, Hotels, Package Deals, and Bookings.
+ * Hosts tabbed views for Flights, Hotels, Package Deals, Bookings, and Customer Travel History,
+ * with live database connectivity status and item count metrics in the bottom status bar.
  */
 public class MainFrame extends JFrame implements ActionListener {
 
@@ -16,11 +22,14 @@ public class MainFrame extends JFrame implements ActionListener {
     private JLabel lblWelcome;
     private JButton btnLogout;
     private JTabbedPane tabbedPane;
+    private JLabel lblStatusBar;
 
     private FlightPanel flightPanel;
     private HotelPanel hotelPanel;
     private PackagePanel packagePanel;
     private BookingPanel bookingPanel;
+    private CustomerHistoryPanel customerHistoryPanel;
+    private SettingsPanel settingsPanel;
 
     /**
      * Constructs the MainFrame container for the authenticated user session.
@@ -33,12 +42,21 @@ public class MainFrame extends JFrame implements ActionListener {
         this.currentRole = role;
 
         setTitle("Travel Booking System - Dashboard [" + role + "]");
-        setSize(960, 720);
+        setSize(1060, 750);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(null);
 
+        URL iconUrl = getClass().getResource("/assets/app_icon.png");
+        if (iconUrl != null) {
+            this.setIconImage(new ImageIcon(iconUrl).getImage());
+        } else {
+            System.err.println("Warning: /assets/app_icon.png resource not found.");
+        }
+
         initDashboardComponents();
+        ThemeManager.getInstance().addListener(this::applyTheme);
+        applyTheme(ThemeManager.getInstance().getCurrentTheme());
     }
 
     /**
@@ -60,11 +78,14 @@ public class MainFrame extends JFrame implements ActionListener {
     }
 
     /**
-     * Triggers a refresh of the bookings table inside the BookingPanel.
+     * Triggers a refresh of the bookings table inside the BookingPanel and CustomerHistoryPanel.
      */
     public void refreshBookingPanel() {
         if (bookingPanel != null) {
             bookingPanel.loadBookings();
+        }
+        if (customerHistoryPanel != null) {
+            customerHistoryPanel.loadHistory();
         }
     }
 
@@ -78,20 +99,50 @@ public class MainFrame extends JFrame implements ActionListener {
     }
 
     /**
+     * Updates the text in the bottom status bar based on the active tab and its live entity count.
+     */
+    public void updateStatusBar() {
+        if (lblStatusBar == null || tabbedPane == null) {
+            return;
+        }
+        int idx = tabbedPane.getSelectedIndex();
+        String tabTitle = idx >= 0 ? tabbedPane.getTitleAt(idx) : "";
+        String countText = "";
+
+        if ("Flights".equals(tabTitle) && flightPanel != null) {
+            countText = flightPanel.getFlightCount() + " Flights Loaded via BST";
+        } else if ("Hotels".equals(tabTitle) && hotelPanel != null) {
+            countText = hotelPanel.getHotelCount() + " Hotels Loaded";
+        } else if ("Package Deals".equals(tabTitle) && packagePanel != null) {
+            countText = packagePanel.getPackageCount() + " Package Deals Available";
+        } else if ("Bookings & Itinerary".equals(tabTitle) && bookingPanel != null) {
+            countText = bookingPanel.getBookingCount() + " Bookings Recorded";
+        } else if ("My Travel History".equals(tabTitle) && customerHistoryPanel != null) {
+            countText = customerHistoryPanel.getHistoryCount() + " Past Bookings";
+        } else if ("Settings".equals(tabTitle)) {
+            countText = "Theme: " + ThemeManager.getInstance().getCurrentTheme().getName();
+        } else {
+            countText = "Ready";
+        }
+
+        lblStatusBar.setText("Connected to travel_booking_db | " + countText);
+    }
+
+    /**
      * Initializes the absolute-positioned dashboard layout and tabbed view panels.
      */
     private void initDashboardComponents() {
         lblWelcome = new JLabel("Welcome, " + currentUser + " [" + currentRole + "]");
-        lblWelcome.setBounds(20, 10, 350, 25);
+        lblWelcome.setBounds(20, 10, 450, 25);
         add(lblWelcome);
 
         btnLogout = new JButton("Logout");
-        btnLogout.setBounds(810, 10, 100, 25);
+        btnLogout.setBounds(930, 10, 95, 26);
         btnLogout.addActionListener(this);
         add(btnLogout);
 
         tabbedPane = new JTabbedPane();
-        tabbedPane.setBounds(20, 40, 900, 610);
+        tabbedPane.setBounds(20, 40, 1005, 630);
 
         flightPanel = new FlightPanel(this);
         hotelPanel = new HotelPanel(this);
@@ -103,17 +154,43 @@ public class MainFrame extends JFrame implements ActionListener {
         tabbedPane.addTab("Package Deals", packagePanel);
         tabbedPane.addTab("Bookings & Itinerary", bookingPanel);
 
+        if (!"ADMIN".equals(currentRole)) {
+            customerHistoryPanel = new CustomerHistoryPanel(this);
+            tabbedPane.addTab("My Travel History", customerHistoryPanel);
+        }
+
+        settingsPanel = new SettingsPanel(this);
+        tabbedPane.addTab("Settings", settingsPanel);
+
+        tabbedPane.addChangeListener(e -> {
+            updateStatusBar();
+            applyTheme(ThemeManager.getInstance().getCurrentTheme());
+        });
         add(tabbedPane);
+
+        lblStatusBar = new JLabel("Connected to travel_booking_db | Initializing...");
+        lblStatusBar.setBounds(20, 678, 1005, 22);
+        add(lblStatusBar);
+
+        updateStatusBar();
+    }
+
+    private void applyTheme(Theme t) {
+        ThemeApplier.apply(this, t);
     }
 
     /**
-     * Handles action events such as user logout.
+     * Handles action events such as user logout with session cache wiping.
      *
      * @param e the ActionEvent triggered
      */
     @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == btnLogout) {
+            // Explicitly wipe sensitive in-memory user credentials to avoid heap leakage
+            this.currentUser = null;
+            this.currentRole = null;
+
             LoginFrame loginFrame = new LoginFrame();
             loginFrame.setVisible(true);
             this.dispose();
